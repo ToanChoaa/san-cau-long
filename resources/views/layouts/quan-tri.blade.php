@@ -38,9 +38,16 @@
                 <span>Cơ sở sân</span>
             </a>
 
+            <!-- Mục Ngày đặc biệt -->
+            <a href="{{ route('quan-tri.ngay-dac-biet.index') }}" class="flex items-center space-x-3 px-3 py-2.5 rounded-lg {{ request()->routeIs('quan-tri.ngay-dac-biet.*') ? 'bg-emerald-600 text-white font-medium shadow-sm' : 'text-slate-300 hover:text-white hover:bg-slate-800' }} text-sm transition">
+                <svg class="w-5 h-5 {{ request()->routeIs('quan-tri.ngay-dac-biet.*') ? 'text-emerald-100' : 'text-slate-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                </svg>
+                <span>Ngày đặc biệt</span>
+            </a>
+
             <!--
                 TODO: MENU CHỨC NĂNG SẼ BỔ SUNG TRONG CÁC GIAI ĐOẠN TIẾP THEO:
-                2. Quản lý Sân (San)
                 3. Quản lý Bảng giá (BangGiaSan)
                 4. Quản lý Khuyến mãi (KhuyenMai)
                 5. Lịch đặt sân & Đơn đặt sân (DonDatSan, ChiTietDatSan)

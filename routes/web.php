@@ -31,6 +31,7 @@ Route::post('/dang-xuat', [DangNhapController::class, 'dangXuat'])
     ->name('dang-xuat');
 
 use App\Http\Controllers\QuanTri\CoSoSanController;
+use App\Http\Controllers\QuanTri\NgayDacBietController;
 use App\Http\Controllers\QuanTri\SanController;
 
 // Khu vực Quản trị
@@ -72,6 +73,24 @@ Route::middleware(['auth'])->prefix('quan-tri')->name('quan-tri.')->group(functi
         Route::middleware('vai_tro:ADMIN,OWNER,STAFF')->group(function () {
             Route::get('/', [SanController::class, 'index'])->name('index');
             Route::get('/{san}', [SanController::class, 'show'])->whereNumber('san')->name('show');
+        });
+    });
+
+    // Quản lý ngày đặc biệt
+    Route::prefix('ngay-dac-biet')->name('ngay-dac-biet.')->group(function () {
+        // Nhóm thêm, sửa, xóa (ADMIN, OWNER)
+        Route::middleware('vai_tro:ADMIN,OWNER')->group(function () {
+            Route::get('/them-moi', [NgayDacBietController::class, 'create'])->name('create');
+            Route::post('/', [NgayDacBietController::class, 'store'])->name('store');
+            Route::get('/{ngayDacBiet}/chinh-sua', [NgayDacBietController::class, 'edit'])->name('edit');
+            Route::put('/{ngayDacBiet}', [NgayDacBietController::class, 'update'])->name('update');
+            Route::delete('/{ngayDacBiet}', [NgayDacBietController::class, 'destroy'])->name('destroy');
+        });
+
+        // Nhóm xem danh sách và chi tiết (ADMIN, OWNER, STAFF)
+        Route::middleware('vai_tro:ADMIN,OWNER,STAFF')->group(function () {
+            Route::get('/', [NgayDacBietController::class, 'index'])->name('index');
+            Route::get('/{ngayDacBiet}', [NgayDacBietController::class, 'show'])->name('show');
         });
     });
 });

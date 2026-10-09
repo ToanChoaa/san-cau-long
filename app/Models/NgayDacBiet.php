@@ -10,14 +10,33 @@ use Illuminate\Database\Eloquent\Model;
  */
 class NgayDacBiet extends Model
 {
+    public const LOAI_NGAY_LE = 'NGAY_LE';
+    public const LOAI_NGAY_DAC_BIET = 'NGAY_DAC_BIET';
+
     protected $table = 'ngay_dac_biet';
     protected $primaryKey = 'ngay';
     public $incrementing = false;
     protected $keyType = 'string';
 
-    public $timestamps = true;
-    const CREATED_AT = 'ngay_tao';
-    const UPDATED_AT = null;
+    // Bảng chỉ có ngay_tao do MySQL tự điền DEFAULT CURRENT_TIMESTAMP, không dùng timestamps của Eloquent
+    public $timestamps = false;
+
+    /**
+     * Tên cột dùng làm khóa binding trên route.
+     */
+    public function getRouteKeyName(): string
+    {
+        return 'ngay';
+    }
+
+    /**
+     * Giá trị dùng để tạo URL trên route binding.
+     * Trả về định dạng chuỗi Y-m-d thô từ CSDL.
+     */
+    public function getRouteKey(): mixed
+    {
+        return $this->getRawOriginal('ngay');
+    }
 
     protected $fillable = [
         'ngay',
