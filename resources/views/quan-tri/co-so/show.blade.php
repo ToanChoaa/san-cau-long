@@ -1,0 +1,196 @@
+@extends('layouts.quan-tri')
+
+@section('tieu-de', 'Chi Tiết Cơ Sở Sân - ' . $coSo->ten_co_so)
+
+@section('noi-dung')
+<div class="max-w-5xl mx-auto space-y-6">
+    <!-- Header thông tin & Điều hướng -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <div class="flex items-center space-x-3">
+                <h2 class="text-2xl font-bold text-gray-800">{{ $coSo->ten_co_so }}</h2>
+                @if ($coSo->dang_hoat_dong)
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5"></span>
+                        Đang hoạt động
+                    </span>
+                @else
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                        <span class="w-1.5 h-1.5 rounded-full bg-rose-500 mr-1.5"></span>
+                        Tạm ngừng hoạt động
+                    </span>
+                @endif
+            </div>
+            <p class="text-sm text-gray-500 mt-1 font-mono">Mã cơ sở: {{ $coSo->ma_co_so_code }}</p>
+        </div>
+
+        <div class="flex items-center space-x-3">
+            <a href="{{ route('quan-tri.co-so.index') }}" class="inline-flex items-center space-x-1.5 text-gray-600 hover:text-gray-900 bg-white hover:bg-gray-50 px-3.5 py-2 rounded-lg border border-gray-300 text-sm font-medium transition shadow-sm">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
+                </svg>
+                <span>Danh sách cơ sở</span>
+            </a>
+
+            @if (Auth::user()->isAdmin() || (Auth::user()->isOwner() && (int)$coSo->ma_chu_san === (int)Auth::id()))
+                <a href="{{ route('quan-tri.co-so.edit', $coSo) }}" class="inline-flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition shadow-sm">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                    </svg>
+                    <span>Chỉnh sửa</span>
+                </a>
+
+                <form
+                    action="{{ route('quan-tri.co-so.destroy', $coSo) }}"
+                    method="POST"
+                    class="inline"
+                    onsubmit="return confirm('Bạn có chắc chắn muốn {{ $coSo->dang_hoat_dong ? 'ngừng hoạt động' : 'kích hoạt lại' }} cơ sở này?');"
+                >
+                    @csrf
+                    @method('DELETE')
+                    <button
+                        type="submit"
+                        class="inline-flex items-center space-x-1.5 {{ $coSo->dang_hoat_dong ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200' }} px-3.5 py-2 rounded-lg text-sm font-medium transition cursor-pointer"
+                    >
+                        <span>{{ $coSo->dang_hoat_dong ? 'Ngừng hoạt động' : 'Kích hoạt lại' }}</span>
+                    </button>
+                </form>
+            @endif
+        </div>
+    </div>
+
+    <!-- Thông tin chi tiết dạng Card -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <!-- Cột thông tin chính -->
+        <div class="md:col-span-2 bg-white rounded-xl border border-gray-200 shadow-sm p-6 space-y-6">
+            <h3 class="text-base font-bold text-gray-800 border-b border-gray-100 pb-3">Thông Tin Chung</h3>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                <div>
+                    <span class="text-gray-500 block text-xs">Địa chỉ chi tiết:</span>
+                    <span class="font-medium text-gray-800">{{ $coSo->dia_chi }}</span>
+                </div>
+
+                <div>
+                    <span class="text-gray-500 block text-xs">Khu vực:</span>
+                    <span class="font-medium text-gray-800">{{ $coSo->phuong_xa ? $coSo->phuong_xa . ', ' : '' }}{{ $coSo->tinh_thanh }}</span>
+                </div>
+
+                <div>
+                    <span class="text-gray-500 block text-xs">Thời gian hoạt động mỗi ngày:</span>
+                    <span class="font-mono font-medium text-gray-900 bg-gray-100 px-2 py-0.5 rounded inline-block mt-0.5">
+                        {{ substr($coSo->gio_mo_cua, 0, 5) }} &rarr; {{ substr($coSo->gio_dong_cua, 0, 5) }}
+                    </span>
+                </div>
+
+                <div>
+                    <span class="text-gray-500 block text-xs">Số điện thoại liên hệ:</span>
+                    <span class="font-medium text-gray-800">{{ $coSo->so_dien_thoai ?? 'Chưa cập nhật' }}</span>
+                </div>
+
+                <div>
+                    <span class="text-gray-500 block text-xs">Ngày khởi tạo:</span>
+                    <span class="font-medium text-gray-800">{{ $coSo->ngay_tao ? $coSo->ngay_tao->format('d/m/Y H:i') : '---' }}</span>
+                </div>
+
+                <div>
+                    <span class="text-gray-500 block text-xs">Cập nhật lần cuối:</span>
+                    <span class="font-medium text-gray-800">{{ $coSo->ngay_cap_nhat ? $coSo->ngay_cap_nhat->format('d/m/Y H:i') : '---' }}</span>
+                </div>
+            </div>
+
+            @if ($coSo->mo_ta)
+                <div class="pt-4 border-t border-gray-100">
+                    <span class="text-gray-500 block text-xs mb-1">Mô tả / Ghi chú cơ sở:</span>
+                    <p class="text-sm text-gray-700 whitespace-pre-line bg-gray-50 p-3.5 rounded-lg border border-gray-200">
+                        {{ $coSo->mo_ta }}
+                    </p>
+                </div>
+            @endif
+        </div>
+
+        <!-- Cột thông tin Chủ sân & Thống kê -->
+        <div class="space-y-6">
+            <!-- Thẻ Chủ sân -->
+            <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
+                <h3 class="text-base font-bold text-gray-800 border-b border-gray-100 pb-3 mb-4">Chủ Sân</h3>
+                <div class="flex items-center space-x-3">
+                    <div class="w-11 h-11 rounded-full bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center shrink-0">
+                        {{ strtoupper(substr($coSo->chuSan?->ho_ten ?? 'U', 0, 1)) }}
+                    </div>
+                    <div class="min-w-0">
+                        <div class="font-semibold text-gray-900 truncate">{{ $coSo->chuSan?->ho_ten ?? '---' }}</div>
+                        <div class="text-xs text-gray-500">{{ $coSo->chuSan?->so_dien_thoai }}</div>
+                        <div class="text-xs text-gray-400 truncate">{{ $coSo->chuSan?->email ?? 'Không có email' }}</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Thống kê sân con -->
+            <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-6 text-center">
+                <div class="text-3xl font-extrabold text-emerald-600">{{ $coSo->sans_count }}</div>
+                <div class="text-sm font-medium text-gray-600 mt-1">Sân trực thuộc</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Danh sách sân con thuộc cơ sở này -->
+    <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+            <h3 class="font-bold text-gray-800 text-base">Danh Sách Sân Trực Thuộc</h3>
+            <span class="text-xs font-semibold text-gray-500 bg-gray-100 px-2.5 py-1 rounded-full">
+                Tổng cộng: {{ $coSo->sans->count() }} sân
+            </span>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                    <tr class="bg-gray-50 border-b border-gray-200 text-gray-600 font-semibold uppercase text-xs">
+                        <th class="px-5 py-3">Mã sân</th>
+                        <th class="px-5 py-3">Tên sân</th>
+                        <th class="px-5 py-3 text-center">Số thứ tự</th>
+                        <th class="px-5 py-3">Loại sân</th>
+                        <th class="px-5 py-3">Mặt sân</th>
+                        <th class="px-5 py-3 text-center">Trạng thái</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-200 text-gray-700">
+                    @forelse ($coSo->sans as $san)
+                        <tr class="hover:bg-gray-50/75 transition">
+                            <td class="px-5 py-3.5 font-mono text-xs font-semibold text-gray-900">{{ $san->ma_san_code }}</td>
+                            <td class="px-5 py-3.5 font-medium text-gray-800">{{ $san->ten_san }}</td>
+                            <td class="px-5 py-3.5 text-center font-semibold text-gray-700">Sân {{ $san->so_san }}</td>
+                            <td class="px-5 py-3.5 text-xs text-gray-600">
+                                {{ $san->loai_san === 'TRONG_NHA' ? 'Trong nhà' : 'Ngoài trời' }}
+                            </td>
+                            <td class="px-5 py-3.5 text-xs text-gray-600">{{ $san->loai_mat_san ?? '---' }}</td>
+                            <td class="px-5 py-3.5 text-center">
+                                @if ($san->trang_thai === 'HOAT_DONG')
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700">
+                                        Hoạt động
+                                    </span>
+                                @elseif ($san->trang_thai === 'TAM_KHOA')
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700">
+                                        Tạm khóa
+                                    </span>
+                                @else
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-rose-50 text-rose-700">
+                                        Ngừng HĐ
+                                    </span>
+                                @endif
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="6" class="px-5 py-8 text-center text-gray-500 text-xs">
+                                Cơ sở này hiện chưa có sân nào được tạo.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+@endsection

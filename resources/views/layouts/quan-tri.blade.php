@@ -23,16 +23,23 @@
         <!-- Menu Navigation -->
         <nav class="flex-1 px-4 py-6 space-y-1.5 overflow-y-auto">
             <!-- Mục Tổng quan -->
-            <a href="{{ route('quan-tri.dashboard') }}" class="flex items-center space-x-3 px-3 py-2.5 rounded-lg bg-emerald-600 text-white font-medium text-sm shadow-sm transition">
-                <svg class="w-5 h-5 text-emerald-100" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <a href="{{ route('quan-tri.dashboard') }}" class="flex items-center space-x-3 px-3 py-2.5 rounded-lg {{ request()->routeIs('quan-tri.dashboard') ? 'bg-emerald-600 text-white font-medium shadow-sm' : 'text-slate-300 hover:text-white hover:bg-slate-800' }} text-sm transition">
+                <svg class="w-5 h-5 {{ request()->routeIs('quan-tri.dashboard') ? 'text-emerald-100' : 'text-slate-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path>
                 </svg>
                 <span>Tổng quan</span>
             </a>
 
+            <!-- Mục Cơ sở sân -->
+            <a href="{{ route('quan-tri.co-so.index') }}" class="flex items-center space-x-3 px-3 py-2.5 rounded-lg {{ request()->routeIs('quan-tri.co-so.*') ? 'bg-emerald-600 text-white font-medium shadow-sm' : 'text-slate-300 hover:text-white hover:bg-slate-800' }} text-sm transition">
+                <svg class="w-5 h-5 {{ request()->routeIs('quan-tri.co-so.*') ? 'text-emerald-100' : 'text-slate-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path>
+                </svg>
+                <span>Cơ sở sân</span>
+            </a>
+
             <!--
                 TODO: MENU CHỨC NĂNG SẼ BỔ SUNG TRONG CÁC GIAI ĐOẠN TIẾP THEO:
-                1. Quản lý Cơ sở sân (CoSoSan)
                 2. Quản lý Sân (San)
                 3. Quản lý Bảng giá (BangGiaSan)
                 4. Quản lý Khuyến mãi (KhuyenMai)
@@ -84,6 +91,24 @@
 
         <!-- Main Workspace -->
         <main class="flex-1 p-6 overflow-y-auto">
+            @if (session('thanh_cong'))
+                <div class="mb-5 bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-lg flex items-center space-x-2.5 shadow-sm">
+                    <svg class="w-5 h-5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                    <span class="text-sm font-medium">{{ session('thanh_cong') }}</span>
+                </div>
+            @endif
+
+            @if (session('loi'))
+                <div class="mb-5 bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg flex items-center space-x-2.5 shadow-sm">
+                    <svg class="w-5 h-5 text-red-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                    <span class="text-sm font-medium">{{ session('loi') }}</span>
+                </div>
+            @endif
+
             @yield('noi-dung')
         </main>
     </div>

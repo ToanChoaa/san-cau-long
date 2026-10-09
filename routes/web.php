@@ -30,7 +30,29 @@ Route::post('/dang-xuat', [DangNhapController::class, 'dangXuat'])
     ->middleware('auth')
     ->name('dang-xuat');
 
-// Dashboard Quản trị
-Route::get('/quan-tri', function () {
-    return view('quan-tri.dashboard');
-})->middleware(['auth', 'vai_tro:ADMIN,OWNER,STAFF'])->name('quan-tri.dashboard');
+use App\Http\Controllers\QuanTri\CoSoSanController;
+
+// Khu vực Quản trị
+Route::middleware(['auth'])->prefix('quan-tri')->name('quan-tri.')->group(function () {
+    Route::get('/', function () {
+        return view('quan-tri.dashboard');
+    })->middleware('vai_tro:ADMIN,OWNER,STAFF')->name('dashboard');
+
+    // Quản lý cơ sở sân
+    Route::prefix('co-so')->name('co-so.')->group(function () {
+        // Nhóm thêm, sửa, đổi trạng thái (ADMIN, OWNER)
+        Route::middleware('vai_tro:ADMIN,OWNER')->group(function () {
+            Route::get('/them-moi', [CoSoSanController::class, 'create'])->name('create');
+            Route::post('/', [CoSoSanController::class, 'store'])->name('store');
+            Route::get('/{coSo}/chinh-sua', [CoSoSanController::class, 'edit'])->whereNumber('coSo')->name('edit');
+            Route::put('/{coSo}', [CoSoSanController::class, 'update'])->whereNumber('coSo')->name('update');
+            Route::delete('/{coSo}', [CoSoSanController::class, 'destroy'])->whereNumber('coSo')->name('destroy');
+        });
+
+        // Nhóm xem danh sách và chi tiết (ADMIN, OWNER, STAFF)
+        Route::middleware('vai_tro:ADMIN,OWNER,STAFF')->group(function () {
+            Route::get('/', [CoSoSanController::class, 'index'])->name('index');
+            Route::get('/{coSo}', [CoSoSanController::class, 'show'])->whereNumber('coSo')->name('show');
+        });
+    });
+});
