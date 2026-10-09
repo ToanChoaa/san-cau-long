@@ -64,6 +64,7 @@ Boost replaces these bootstrap instructions with guidelines tailored to the appl
 
 ## Nghiệp vụ đặt sân (chống double-booking)
 - Khi làm luồng đặt sân phải kiểm tra co_so_san.dang_hoat_dong và san.trang_thai
+- Trước khi đổi sân sang TAM_KHOA/NGUNG_HOAT_DONG phải kiểm tra các đơn đặt sắp tới của sân đó
 - Giờ đặt làm tròn bước 30 phút
 - Đặt sân phải dùng DB::transaction + khóa dòng lich_san_ngay bằng lockForUpdate(),
   khóa theo thứ tự ma_san, ngay để tránh deadlock

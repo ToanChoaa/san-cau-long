@@ -20,6 +20,18 @@ class San extends Model
     const CREATED_AT = 'ngay_tao';
     const UPDATED_AT = 'ngay_cap_nhat';
 
+    public function getRouteKeyName(): string
+    {
+        return 'ma_san';
+    }
+
+    public const LOAI_TRONG_NHA = 'TRONG_NHA';
+    public const LOAI_NGOAI_TROI = 'NGOAI_TROI';
+
+    public const TRANG_THAI_HOAT_DONG = 'HOAT_DONG';
+    public const TRANG_THAI_TAM_KHOA = 'TAM_KHOA';
+    public const TRANG_THAI_NGUNG_HOAT_DONG = 'NGUNG_HOAT_DONG';
+
     protected $fillable = [
         'ma_co_so',
         'ma_san_code',

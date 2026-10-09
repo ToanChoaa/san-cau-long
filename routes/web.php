@@ -31,6 +31,7 @@ Route::post('/dang-xuat', [DangNhapController::class, 'dangXuat'])
     ->name('dang-xuat');
 
 use App\Http\Controllers\QuanTri\CoSoSanController;
+use App\Http\Controllers\QuanTri\SanController;
 
 // Khu vực Quản trị
 Route::middleware(['auth'])->prefix('quan-tri')->name('quan-tri.')->group(function () {
@@ -53,6 +54,24 @@ Route::middleware(['auth'])->prefix('quan-tri')->name('quan-tri.')->group(functi
         Route::middleware('vai_tro:ADMIN,OWNER,STAFF')->group(function () {
             Route::get('/', [CoSoSanController::class, 'index'])->name('index');
             Route::get('/{coSo}', [CoSoSanController::class, 'show'])->whereNumber('coSo')->name('show');
+        });
+    });
+
+    // Quản lý sân lồng theo cơ sở
+    Route::prefix('co-so/{coSo}/san')->name('san.')->whereNumber('coSo')->group(function () {
+        // Nhóm thêm, sửa, đổi trạng thái (ADMIN, OWNER)
+        Route::middleware('vai_tro:ADMIN,OWNER')->group(function () {
+            Route::get('/them-moi', [SanController::class, 'create'])->name('create');
+            Route::post('/', [SanController::class, 'store'])->name('store');
+            Route::get('/{san}/chinh-sua', [SanController::class, 'edit'])->whereNumber('san')->name('edit');
+            Route::put('/{san}', [SanController::class, 'update'])->whereNumber('san')->name('update');
+            Route::delete('/{san}', [SanController::class, 'destroy'])->whereNumber('san')->name('destroy');
+        });
+
+        // Nhóm xem danh sách và chi tiết (ADMIN, OWNER, STAFF)
+        Route::middleware('vai_tro:ADMIN,OWNER,STAFF')->group(function () {
+            Route::get('/', [SanController::class, 'index'])->name('index');
+            Route::get('/{san}', [SanController::class, 'show'])->whereNumber('san')->name('show');
         });
     });
 });

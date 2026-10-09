@@ -21,6 +21,11 @@ class CoSoSan extends Model
     const CREATED_AT = 'ngay_tao';
     const UPDATED_AT = 'ngay_cap_nhat';
 
+    public function getRouteKeyName(): string
+    {
+        return 'ma_co_so';
+    }
+
     protected $fillable = [
         'ma_chu_san',
         'ma_co_so_code',

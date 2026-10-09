@@ -137,10 +137,15 @@
     <!-- Danh sách sân con thuộc cơ sở này -->
     <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
         <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
-            <h3 class="font-bold text-gray-800 text-base">Danh Sách Sân Trực Thuộc</h3>
-            <span class="text-xs font-semibold text-gray-500 bg-gray-100 px-2.5 py-1 rounded-full">
-                Tổng cộng: {{ $coSo->sans->count() }} sân
-            </span>
+            <div class="flex items-center space-x-3">
+                <h3 class="font-bold text-gray-800 text-base">Danh Sách Sân Trực Thuộc</h3>
+                <span class="text-xs font-semibold text-gray-500 bg-gray-100 px-2.5 py-1 rounded-full">
+                    Tổng cộng: {{ $coSo->sans->count() }} sân
+                </span>
+            </div>
+            <a href="{{ route('quan-tri.san.index', $coSo) }}" class="inline-flex items-center space-x-1.5 text-xs font-semibold text-emerald-600 hover:text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg border border-emerald-200 transition">
+                <span>Quản lý chi tiết các sân &rarr;</span>
+            </a>
         </div>
 
         <div class="overflow-x-auto">
