@@ -1,0 +1,178 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+
+/**
+ * Bảng nguoi_dung - dùng làm model đăng nhập (thay cho User mặc định).
+ * Mật khẩu lưu ở cột mat_khau_hash thay cho cột password.
+ */
+class NguoiDung extends Authenticatable
+{
+    use Notifiable;
+
+    protected $table = 'nguoi_dung';
+    protected $primaryKey = 'ma_nguoi_dung';
+    public $incrementing = true;
+    protected $keyType = 'int';
+
+    public $timestamps = true;
+    const CREATED_AT = 'ngay_tao';
+    const UPDATED_AT = 'ngay_cap_nhat';
+
+    /**
+     * Bảng không có cột remember_token => tắt tính năng "ghi nhớ đăng nhập"
+     * để Laravel không cố ghi vào cột không tồn tại.
+     */
+    protected $rememberTokenName = '';
+
+    protected $fillable = [
+        'ma_vai_tro',
+        'ho_ten',
+        'so_dien_thoai',
+        'email',
+        'mat_khau_hash',
+        'anh_dai_dien',
+        'trang_thai',
+        'da_xac_thuc_dien_thoai',
+        'lan_dang_nhap_cuoi',
+        'ma_nguoi_tao',
+    ];
+
+    /** Không bao giờ trả mật khẩu ra JSON / mảng. */
+    protected $hidden = [
+        'mat_khau_hash',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            // Gán mật khẩu thường sẽ tự động được băm (bcrypt).
+            'mat_khau_hash' => 'hashed',
+            'da_xac_thuc_dien_thoai' => 'boolean',
+            'lan_dang_nhap_cuoi' => 'datetime',
+            'ngay_tao' => 'datetime',
+            'ngay_cap_nhat' => 'datetime',
+        ];
+    }
+
+    // ----------------------------------------------------------------
+    // Xác thực
+    // ----------------------------------------------------------------
+
+    /** Tên cột chứa mật khẩu (Laravel dùng khi tự rehash mật khẩu lúc đăng nhập). */
+    public function getAuthPasswordName(): string
+    {
+        return 'mat_khau_hash';
+    }
+
+    /** Giá trị mật khẩu đã băm để Auth so sánh. */
+    public function getAuthPassword(): ?string
+    {
+        return $this->mat_khau_hash;
+    }
+
+    // ----------------------------------------------------------------
+    // Phân quyền theo vai_tro.ma_code
+    // ----------------------------------------------------------------
+
+    public function hasRole(string ...$codes): bool
+    {
+        if (! $this->vaiTro) {
+            return false;
+        }
+
+        return in_array($this->vaiTro->ma_code, $codes, true);
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->hasRole(VaiTro::ADMIN);
+    }
+
+    public function isOwner(): bool
+    {
+        return $this->hasRole(VaiTro::OWNER);
+    }
+
+    public function isStaff(): bool
+    {
+        return $this->hasRole(VaiTro::STAFF);
+    }
+
+    public function isCustomer(): bool
+    {
+        return $this->hasRole(VaiTro::CUSTOMER);
+    }
+
+    public function isQuanTri(): bool
+    {
+        return $this->hasRole(VaiTro::ADMIN, VaiTro::OWNER, VaiTro::STAFF);
+    }
+
+    // ----------------------------------------------------------------
+    // Quan hệ
+    // ----------------------------------------------------------------
+
+    public function vaiTro(): BelongsTo
+    {
+        return $this->belongsTo(VaiTro::class, 'ma_vai_tro', 'ma_vai_tro');
+    }
+
+    public function nguoiTao(): BelongsTo
+    {
+        return $this->belongsTo(NguoiDung::class, 'ma_nguoi_tao', 'ma_nguoi_dung');
+    }
+
+    public function nguoiDungDaTao(): HasMany
+    {
+        return $this->hasMany(NguoiDung::class, 'ma_nguoi_tao', 'ma_nguoi_dung');
+    }
+
+    public function hoSoChuSan(): HasOne
+    {
+        return $this->hasOne(HoSoChuSan::class, 'ma_nguoi_dung', 'ma_nguoi_dung');
+    }
+
+    public function hoSoKhachHang(): HasOne
+    {
+        return $this->hasOne(HoSoKhachHang::class, 'ma_nguoi_dung', 'ma_nguoi_dung');
+    }
+
+    public function coSoSans(): HasMany
+    {
+        return $this->hasMany(CoSoSan::class, 'ma_chu_san', 'ma_nguoi_dung');
+    }
+
+    public function dangKyThanhViens(): HasMany
+    {
+        return $this->hasMany(DangKyThanhVien::class, 'ma_khach_hang', 'ma_nguoi_dung');
+    }
+
+    public function lichDatCoDinhs(): HasMany
+    {
+        return $this->hasMany(LichDatCoDinh::class, 'ma_khach_hang', 'ma_nguoi_dung');
+    }
+
+    /** Các đơn mà người này là khách hàng. */
+    public function donDatSans(): HasMany
+    {
+        return $this->hasMany(DonDatSan::class, 'ma_khach_hang', 'ma_nguoi_dung');
+    }
+
+    /** Các đơn do người này (nhân viên) tạo tại quầy. */
+    public function donDatDaTao(): HasMany
+    {
+        return $this->hasMany(DonDatSan::class, 'ma_nhan_vien_tao', 'ma_nguoi_dung');
+    }
+
+    public function thanhToanDaXacNhan(): HasMany
+    {
+        return $this->hasMany(ThanhToan::class, 'ma_nguoi_xac_nhan', 'ma_nguoi_dung');
+    }
+}

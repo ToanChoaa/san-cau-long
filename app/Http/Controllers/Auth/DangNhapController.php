@@ -1,0 +1,92 @@
+<?php
+
+namespace App\Http\Controllers\Auth;
+
+use App\Http\Controllers\Controller;
+use App\Models\NguoiDung;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
+
+class DangNhapController extends Controller
+{
+    /**
+     * Hiển thị form đăng nhập.
+     */
+    public function hienForm()
+    {
+        return view('auth.dang-nhap');
+    }
+
+    /**
+     * Xử lý xác thực đăng nhập.
+     */
+    public function xuLy(Request $request)
+    {
+        $request->validate([
+            'tai_khoan' => ['required', 'string'],
+            'mat_khau' => ['required'],
+        ], [
+            'tai_khoan.required' => 'Vui lòng nhập email hoặc số điện thoại.',
+            'tai_khoan.string' => 'Tài khoản không hợp lệ.',
+            'mat_khau.required' => 'Vui lòng nhập mật khẩu.',
+        ]);
+
+        $taiKhoan = trim($request->input('tai_khoan'));
+        $matKhau = $request->input('mat_khau');
+
+        $isEmail = filter_var($taiKhoan, FILTER_VALIDATE_EMAIL) !== false;
+        $user = NguoiDung::where($isEmail ? 'email' : 'so_dien_thoai', $taiKhoan)->first();
+
+        // Kiểm tra user và mật khẩu (tránh lỗi nếu mat_khau_hash là null)
+        if (! $user || empty($user->mat_khau_hash) || ! Hash::check($matKhau, $user->mat_khau_hash)) {
+            throw ValidationException::withMessages([
+                'tai_khoan' => 'Tài khoản hoặc mật khẩu không đúng.',
+            ]);
+        }
+
+        // Kiểm tra trạng thái tài khoản
+        if ($user->trang_thai !== 'ACTIVE') {
+            $thongBao = match ($user->trang_thai) {
+                'LOCKED' => 'Tài khoản đã bị khóa.',
+                'DELETED' => 'Tài khoản không còn tồn tại.',
+                'CHUA_KICH_HOAT' => 'Tài khoản chưa được kích hoạt. Vui lòng đăng ký để kích hoạt.',
+                default => 'Tài khoản không hợp lệ.',
+            };
+
+            throw ValidationException::withMessages([
+                'tai_khoan' => $thongBao,
+            ]);
+        }
+
+        // Đăng nhập (không dùng ghi nhớ đăng nhập)
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        // Cập nhật lần đăng nhập cuối
+        $user->forceFill([
+            'lan_dang_nhap_cuoi' => now(),
+        ])->save();
+
+        // Chuyển hướng theo vai trò
+        if ($user->isQuanTri()) {
+            return redirect()->route('quan-tri.dashboard');
+        }
+
+        return redirect()->route('trang-chu');
+    }
+
+    /**
+     * Đăng xuất người dùng (chỉ nhận POST).
+     */
+    public function dangXuat(Request $request)
+    {
+        Auth::logout();
+
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('trang-chu');
+    }
+}

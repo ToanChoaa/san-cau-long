@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@yield('tieu-de', 'Quản Trị Sân Cầu Lông')</title>
+
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+</head>
+<body class="bg-gray-100 text-gray-800 min-h-screen flex">
+    <!-- Sidebar bên trái -->
+    <aside class="w-64 bg-slate-900 text-white flex flex-col shrink-0">
+        <!-- Logo / Tiêu đề -->
+        <div class="h-16 flex items-center px-6 border-b border-slate-800 bg-slate-950">
+            <a href="{{ route('quan-tri.dashboard') }}" class="font-bold text-lg text-emerald-400 flex items-center space-x-2">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path>
+                </svg>
+                <span>Hệ Thống Quản Trị</span>
+            </a>
+        </div>
+
+        <!-- Menu Navigation -->
+        <nav class="flex-1 px-4 py-6 space-y-1.5 overflow-y-auto">
+            <!-- Mục Tổng quan -->
+            <a href="{{ route('quan-tri.dashboard') }}" class="flex items-center space-x-3 px-3 py-2.5 rounded-lg bg-emerald-600 text-white font-medium text-sm shadow-sm transition">
+                <svg class="w-5 h-5 text-emerald-100" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path>
+                </svg>
+                <span>Tổng quan</span>
+            </a>
+
+            <!--
+                TODO: MENU CHỨC NĂNG SẼ BỔ SUNG TRONG CÁC GIAI ĐOẠN TIẾP THEO:
+                1. Quản lý Cơ sở sân (CoSoSan)
+                2. Quản lý Sân (San)
+                3. Quản lý Bảng giá (BangGiaSan)
+                4. Quản lý Khuyến mãi (KhuyenMai)
+                5. Lịch đặt sân & Đơn đặt sân (DonDatSan, ChiTietDatSan)
+                6. Báo cáo thanh toán (ThanhToan)
+            -->
+
+            <div class="pt-4 border-t border-slate-800">
+                <a href="{{ route('trang-chu') }}" class="flex items-center space-x-3 px-3 py-2.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 font-medium text-sm transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
+                    </svg>
+                    <span>Về trang chủ khách</span>
+                </a>
+            </div>
+        </nav>
+    </aside>
+
+    <!-- Khu vực nội dung chính bên phải -->
+    <div class="flex-1 flex flex-col min-w-0">
+        <!-- Header trên cùng -->
+        <header class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-6 sticky top-0 z-40">
+            <div class="flex items-center space-x-3">
+                <h1 class="text-lg font-semibold text-gray-800">
+                    Khu Vực Quản Trị &bull; Sân Cầu Lông Ngôi Sao
+                </h1>
+            </div>
+
+            <!-- Thông tin người dùng & Đăng xuất -->
+            <div class="flex items-center space-x-4">
+                <div class="text-right">
+                    <div class="text-sm font-semibold text-gray-800">{{ Auth::user()->ho_ten }}</div>
+                    <div class="text-xs font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full inline-block">
+                        {{ Auth::user()->vaiTro?->ten_vai_tro }}
+                    </div>
+                </div>
+
+                <form action="{{ route('dang-xuat') }}" method="POST" class="inline">
+                    @csrf
+                    <button type="submit" class="bg-gray-100 hover:bg-red-50 text-gray-700 hover:text-red-600 px-3 py-1.5 rounded-lg text-sm font-medium border border-gray-200 hover:border-red-200 transition cursor-pointer flex items-center space-x-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path>
+                        </svg>
+                        <span>Đăng xuất</span>
+                    </button>
+                </form>
+            </div>
+        </header>
+
+        <!-- Main Workspace -->
+        <main class="flex-1 p-6 overflow-y-auto">
+            @yield('noi-dung')
+        </main>
+    </div>
+</body>
+</html>

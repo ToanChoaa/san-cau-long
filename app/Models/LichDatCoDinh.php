@@ -1,0 +1,68 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * Bảng lich_dat_co_dinh. thu_trong_tuan: 1 = Thứ Hai ... 7 = Chủ Nhật.
+ */
+class LichDatCoDinh extends Model
+{
+    protected $table = 'lich_dat_co_dinh';
+    protected $primaryKey = 'ma_lich_co_dinh';
+    public $incrementing = true;
+    protected $keyType = 'int';
+
+    public $timestamps = true;
+    const CREATED_AT = 'ngay_tao';
+    const UPDATED_AT = 'ngay_cap_nhat';
+
+    protected $fillable = [
+        'ma_khach_hang',
+        'ma_dang_ky_thanh_vien',
+        'ma_san',
+        'thu_trong_tuan',
+        'gio_bat_dau',
+        'gio_ket_thuc',
+        'tu_ngay',
+        'den_ngay',
+        'phi_co_dinh_da_chot',
+        'trang_thai',
+        'ghi_chu',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'thu_trong_tuan' => 'integer',
+            'tu_ngay' => 'date',
+            'den_ngay' => 'date',
+            'phi_co_dinh_da_chot' => 'decimal:2',
+            'ngay_tao' => 'datetime',
+            'ngay_cap_nhat' => 'datetime',
+        ];
+    }
+
+    public function khachHang(): BelongsTo
+    {
+        return $this->belongsTo(NguoiDung::class, 'ma_khach_hang', 'ma_nguoi_dung');
+    }
+
+    public function dangKyThanhVien(): BelongsTo
+    {
+        return $this->belongsTo(DangKyThanhVien::class, 'ma_dang_ky_thanh_vien', 'ma_dang_ky');
+    }
+
+    public function san(): BelongsTo
+    {
+        return $this->belongsTo(San::class, 'ma_san', 'ma_san');
+    }
+
+    public function thanhToans(): HasMany
+    {
+        return $this->hasMany(ThanhToan::class, 'ma_lich_co_dinh', 'ma_lich_co_dinh');
+    }
+}
