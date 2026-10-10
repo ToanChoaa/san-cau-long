@@ -45,6 +45,46 @@ class BangGiaSan extends Model
         ];
     }
 
+    public const LOAI_NGAY_THUONG = 'NGAY_THUONG';
+    public const LOAI_NGAY_CUOI_TUAN = 'CUOI_TUAN';
+    public const LOAI_NGAY_LE = 'NGAY_LE';
+
+    public const LOAI_KHACH_VANG_LAI = 'VANG_LAI';
+    public const LOAI_KHACH_THANH_VIEN = 'THANH_VIEN';
+    public const LOAI_KHACH_CO_DINH = 'CO_DINH';
+
+    public const DANH_SACH_LOAI_NGAY = [
+        self::LOAI_NGAY_THUONG => 'Ngày thường',
+        self::LOAI_NGAY_CUOI_TUAN => 'Cuối tuần',
+        self::LOAI_NGAY_LE => 'Ngày lễ',
+    ];
+
+    public const DANH_SACH_LOAI_KHACH = [
+        self::LOAI_KHACH_VANG_LAI => 'Vãng lai',
+        self::LOAI_KHACH_THANH_VIEN => 'Thành viên',
+        self::LOAI_KHACH_CO_DINH => 'Cố định',
+    ];
+
+    public function getGioBatDauHienThiAttribute(): string
+    {
+        return $this->gio_bat_dau ? substr((string) $this->gio_bat_dau, 0, 5) : '';
+    }
+
+    public function getGioKetThucHienThiAttribute(): string
+    {
+        return $this->gio_ket_thuc ? substr((string) $this->gio_ket_thuc, 0, 5) : '';
+    }
+
+    public function getTenLoaiNgayAttribute(): string
+    {
+        return self::DANH_SACH_LOAI_NGAY[$this->loai_ngay] ?? $this->loai_ngay;
+    }
+
+    public function getTenLoaiKhachAttribute(): string
+    {
+        return self::DANH_SACH_LOAI_KHACH[$this->loai_khach] ?? $this->loai_khach;
+    }
+
     public function san(): BelongsTo
     {
         return $this->belongsTo(San::class, 'ma_san', 'ma_san');

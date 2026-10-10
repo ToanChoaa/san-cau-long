@@ -30,6 +30,7 @@ Route::post('/dang-xuat', [DangNhapController::class, 'dangXuat'])
     ->middleware('auth')
     ->name('dang-xuat');
 
+use App\Http\Controllers\QuanTri\BangGiaController;
 use App\Http\Controllers\QuanTri\CoSoSanController;
 use App\Http\Controllers\QuanTri\KhuyenMaiController;
 use App\Http\Controllers\QuanTri\NgayDacBietController;
@@ -76,6 +77,16 @@ Route::middleware(['auth'])->prefix('quan-tri')->name('quan-tri.')->group(functi
             Route::get('/{san}', [SanController::class, 'show'])->whereNumber('san')->name('show');
         });
     });
+
+    // Bảng giá sân lồng theo cơ sở và sân
+    Route::prefix('co-so/{coSo}/san/{san}/bang-gia')
+        ->name('bang-gia.')
+        ->whereNumber('coSo')
+        ->whereNumber('san')
+        ->middleware('vai_tro:ADMIN,OWNER,STAFF')
+        ->group(function () {
+            Route::get('/', [BangGiaController::class, 'index'])->name('index');
+        });
 
     // Quản lý ngày đặc biệt
     Route::prefix('ngay-dac-biet')->name('ngay-dac-biet.')->group(function () {
