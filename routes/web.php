@@ -31,6 +31,7 @@ Route::post('/dang-xuat', [DangNhapController::class, 'dangXuat'])
     ->name('dang-xuat');
 
 use App\Http\Controllers\QuanTri\CoSoSanController;
+use App\Http\Controllers\QuanTri\KhuyenMaiController;
 use App\Http\Controllers\QuanTri\NgayDacBietController;
 use App\Http\Controllers\QuanTri\SanController;
 
@@ -91,6 +92,24 @@ Route::middleware(['auth'])->prefix('quan-tri')->name('quan-tri.')->group(functi
         Route::middleware('vai_tro:ADMIN,OWNER,STAFF')->group(function () {
             Route::get('/', [NgayDacBietController::class, 'index'])->name('index');
             Route::get('/{ngayDacBiet}', [NgayDacBietController::class, 'show'])->name('show');
+        });
+    });
+
+    // Quản lý khuyến mãi
+    Route::prefix('khuyen-mai')->name('khuyen-mai.')->group(function () {
+        // Nhóm thêm, sửa, đổi trạng thái (ADMIN, OWNER)
+        Route::middleware('vai_tro:ADMIN,OWNER')->group(function () {
+            Route::get('/them-moi', [KhuyenMaiController::class, 'create'])->name('create');
+            Route::post('/', [KhuyenMaiController::class, 'store'])->name('store');
+            Route::get('/{khuyenMai}/chinh-sua', [KhuyenMaiController::class, 'edit'])->whereNumber('khuyenMai')->name('edit');
+            Route::put('/{khuyenMai}', [KhuyenMaiController::class, 'update'])->whereNumber('khuyenMai')->name('update');
+            Route::delete('/{khuyenMai}', [KhuyenMaiController::class, 'destroy'])->whereNumber('khuyenMai')->name('destroy');
+        });
+
+        // Nhóm xem danh sách và chi tiết (ADMIN, OWNER, STAFF)
+        Route::middleware('vai_tro:ADMIN,OWNER,STAFF')->group(function () {
+            Route::get('/', [KhuyenMaiController::class, 'index'])->name('index');
+            Route::get('/{khuyenMai}', [KhuyenMaiController::class, 'show'])->whereNumber('khuyenMai')->name('show');
         });
     });
 });

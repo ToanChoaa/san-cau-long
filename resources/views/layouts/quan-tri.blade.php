@@ -46,10 +46,17 @@
                 <span>Ngày đặc biệt</span>
             </a>
 
+            <!-- Mục Khuyến mãi -->
+            <a href="{{ route('quan-tri.khuyen-mai.index') }}" class="flex items-center space-x-3 px-3 py-2.5 rounded-lg {{ request()->routeIs('quan-tri.khuyen-mai.*') ? 'bg-emerald-600 text-white font-medium shadow-sm' : 'text-slate-300 hover:text-white hover:bg-slate-800' }} text-sm transition">
+                <svg class="w-5 h-5 {{ request()->routeIs('quan-tri.khuyen-mai.*') ? 'text-emerald-100' : 'text-slate-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"></path>
+                </svg>
+                <span>Khuyến mãi</span>
+            </a>
+
             <!--
                 TODO: MENU CHỨC NĂNG SẼ BỔ SUNG TRONG CÁC GIAI ĐOẠN TIẾP THEO:
                 3. Quản lý Bảng giá (BangGiaSan)
-                4. Quản lý Khuyến mãi (KhuyenMai)
                 5. Lịch đặt sân & Đơn đặt sân (DonDatSan, ChiTietDatSan)
                 6. Báo cáo thanh toán (ThanhToan)
             -->
