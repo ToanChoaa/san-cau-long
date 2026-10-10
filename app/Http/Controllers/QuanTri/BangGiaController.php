@@ -9,6 +9,7 @@ use App\Models\BangGiaSan;
 use App\Models\CoSoSan;
 use App\Models\NguoiDung;
 use App\Models\San;
+use App\Services\KiemTraDoPhuGia;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,12 +23,15 @@ class BangGiaController extends Controller
      * Sắp xếp theo gio_bat_dau, sau đó gio_ket_thuc.
      * Nhóm qua Collection: loai_ngay -> loai_khach.
      */
-    public function index(Request $request, CoSoSan $coSo, San $san): View
+    public function index(Request $request, CoSoSan $coSo, San $san, KiemTraDoPhuGia $kiemTraDoPhuGia): View
     {
         /** @var NguoiDung $user */
         $user = Auth::user();
 
         $this->kiemTraLienKetVaQuyen($user, $coSo, $san);
+
+        // Kiểm tra độ phủ giờ của bảng giá
+        $canhBaoDoPhu = $kiemTraDoPhuGia->kiemTra($san);
 
         // Truy vấn danh sách bảng giá của sân (1 query duy nhất)
         $danhSachBangGia = $san->bangGiaSans()
@@ -51,7 +55,8 @@ class BangGiaController extends Controller
             'danhSachBangGia',
             'bangGiaNhom',
             'danhSachLoaiNgay',
-            'danhSachLoaiKhach'
+            'danhSachLoaiKhach',
+            'canhBaoDoPhu'
         ));
     }
 
