@@ -3,6 +3,11 @@
 @section('tieu-de', 'Bảng giá sân: ' . $san->ten_san . ' - ' . $coSo->ten_co_so)
 
 @section('noi-dung')
+@php
+    $nguoiDung = auth()->user();
+    $coQuyenSua = $nguoiDung->isAdmin()
+        || ($nguoiDung->isOwner() && (int) $coSo->ma_chu_san === (int) $nguoiDung->ma_nguoi_dung);
+@endphp
 <div class="space-y-6">
     {{-- Breadcrumb & Tiêu đề --}}
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -32,12 +37,40 @@
                class="inline-flex items-center px-4 py-2 border border-slate-300 rounded-lg text-sm font-medium text-slate-700 bg-white hover:bg-slate-50 transition shadow-sm">
                 Quay lại danh sách sân
             </a>
-            <a href="{{ route('quan-tri.san.show', [$coSo, $san]) }}" 
-               class="inline-flex items-center px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-medium transition shadow-sm">
-                Chi tiết sân
-            </a>
+            @if($coQuyenSua)
+                <a href="{{ route('quan-tri.bang-gia.create', [$coSo, $san]) }}" 
+                   class="inline-flex items-center px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-medium transition shadow-sm">
+                    <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                    </svg>
+                    Thêm khung giá
+                </a>
+            @endif
         </div>
     </div>
+
+    {{-- Thông báo session flash --}}
+    @if(session('thanh_cong'))
+        <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <svg class="w-5 h-5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                </svg>
+                <span>{{ session('thanh_cong') }}</span>
+            </div>
+        </div>
+    @endif
+
+    @if(session('loi'))
+        <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <svg class="w-5 h-5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                <span>{{ session('loi') }}</span>
+            </div>
+        </div>
+    @endif
 
     {{-- Lặp qua 3 loại ngày theo danh sách hằng số --}}
     @foreach ($danhSachLoaiNgay as $maLoaiNgay => $tenLoaiNgay)
@@ -82,6 +115,9 @@
                                             <th class="px-5 py-3">Đơn giá</th>
                                             <th class="px-5 py-3">Hiệu lực áp dụng</th>
                                             <th class="px-5 py-3 text-center">Trạng thái</th>
+                                            @if($coQuyenSua)
+                                                <th class="px-5 py-3 text-right">Thao tác</th>
+                                            @endif
                                         </tr>
                                     </thead>
                                     <tbody class="divide-y divide-slate-100 text-slate-700">
@@ -126,6 +162,44 @@
                                                         </span>
                                                     @endif
                                                 </td>
+
+                                                {{-- Thao tác (ADMIN & OWNER) --}}
+                                                @if($coQuyenSua)
+                                                    <td class="px-5 py-3.5 text-right whitespace-nowrap">
+                                                        <div class="inline-flex items-center space-x-1.5">
+                                                            {{-- Sửa --}}
+                                                            <a href="{{ route('quan-tri.bang-gia.edit', [$coSo, $san, $gia]) }}" 
+                                                               class="p-1.5 text-slate-600 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition" 
+                                                               title="Chỉnh sửa khung giá">
+                                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                                                                </svg>
+                                                            </a>
+
+                                                            {{-- Bật / Tắt trạng thái --}}
+                                                            <form action="{{ route('quan-tri.bang-gia.destroy', [$coSo, $san, $gia]) }}" 
+                                                                  method="POST" 
+                                                                  class="inline"
+                                                                  onsubmit="return confirm('Bạn có chắc muốn {{ $gia->dang_hoat_dong ? 'tạm ngừng' : 'kích hoạt lại' }} khung giá {{ $gia->gio_bat_dau_hien_thi }} - {{ $gia->gio_ket_thuc_hien_thi }}?');">
+                                                                @csrf
+                                                                @method('DELETE')
+                                                                <button type="submit" 
+                                                                        class="p-1.5 {{ $gia->dang_hoat_dong ? 'text-slate-600 hover:text-rose-600 hover:bg-rose-50' : 'text-slate-600 hover:text-emerald-600 hover:bg-emerald-50' }} rounded-lg transition cursor-pointer"
+                                                                        title="{{ $gia->dang_hoat_dong ? 'Tạm ngừng áp dụng' : 'Kích hoạt lại' }}">
+                                                                    @if ($gia->dang_hoat_dong)
+                                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"></path>
+                                                                        </svg>
+                                                                    @else
+                                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                                                        </svg>
+                                                                    @endif
+                                                                </button>
+                                                            </form>
+                                                        </div>
+                                                    </td>
+                                                @endif
                                             </tr>
                                         @endforeach
                                     </tbody>

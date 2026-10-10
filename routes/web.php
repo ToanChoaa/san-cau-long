@@ -83,9 +83,20 @@ Route::middleware(['auth'])->prefix('quan-tri')->name('quan-tri.')->group(functi
         ->name('bang-gia.')
         ->whereNumber('coSo')
         ->whereNumber('san')
-        ->middleware('vai_tro:ADMIN,OWNER,STAFF')
         ->group(function () {
-            Route::get('/', [BangGiaController::class, 'index'])->name('index');
+            // Nhóm thêm, sửa, đổi trạng thái (ADMIN, OWNER)
+            Route::middleware('vai_tro:ADMIN,OWNER')->group(function () {
+                Route::get('/them-moi', [BangGiaController::class, 'create'])->name('create');
+                Route::post('/', [BangGiaController::class, 'store'])->name('store');
+                Route::get('/{bangGia}/chinh-sua', [BangGiaController::class, 'edit'])->whereNumber('bangGia')->name('edit');
+                Route::put('/{bangGia}', [BangGiaController::class, 'update'])->whereNumber('bangGia')->name('update');
+                Route::delete('/{bangGia}', [BangGiaController::class, 'destroy'])->whereNumber('bangGia')->name('destroy');
+            });
+
+            // Nhóm xem danh sách (ADMIN, OWNER, STAFF)
+            Route::middleware('vai_tro:ADMIN,OWNER,STAFF')->group(function () {
+                Route::get('/', [BangGiaController::class, 'index'])->name('index');
+            });
         });
 
     // Quản lý ngày đặc biệt
