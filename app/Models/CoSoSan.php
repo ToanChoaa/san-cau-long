@@ -54,6 +54,12 @@ class CoSoSan extends Model
         return $this->belongsTo(NguoiDung::class, 'ma_chu_san', 'ma_nguoi_dung');
     }
 
+    /** Nhân viên (STAFF) được gắn vào cơ sở này. */
+    public function nhanVien(): HasMany
+    {
+        return $this->hasMany(NguoiDung::class, 'ma_co_so', 'ma_co_so');
+    }
+
     public function sans(): HasMany
     {
         return $this->hasMany(San::class, 'ma_co_so', 'ma_co_so');

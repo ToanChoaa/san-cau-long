@@ -71,6 +71,10 @@ CREATE TABLE nguoi_dung (
 
     ma_nguoi_tao BIGINT UNSIGNED NULL,
 
+    -- Chi nhánh mà nhân viên (STAFF) làm việc. NULL = không gắn cơ sở nào.
+    -- FK tới co_so_san được thêm bằng ALTER TABLE ở cuối bảng co_so_san (vì co_so_san tạo sau).
+    ma_co_so BIGINT UNSIGNED NULL,
+
     ngay_tao DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     ngay_cap_nhat DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
         ON UPDATE CURRENT_TIMESTAMP,
@@ -85,7 +89,9 @@ CREATE TABLE nguoi_dung (
     CONSTRAINT fk_nguoi_dung_nguoi_tao
         FOREIGN KEY (ma_nguoi_tao)
         REFERENCES nguoi_dung(ma_nguoi_dung)
-        ON DELETE SET NULL
+        ON DELETE SET NULL,
+
+    INDEX idx_nguoi_dung_co_so (ma_co_so)
 ) ENGINE=InnoDB;
 
 -- =====================================================================
@@ -162,6 +168,13 @@ CREATE TABLE co_so_san (
     CONSTRAINT ck_co_so_gio
         CHECK (gio_dong_cua > gio_mo_cua)
 ) ENGINE=InnoDB;
+
+-- Gắn nhân viên với cơ sở (vòng phụ thuộc nguoi_dung <-> co_so_san nên thêm FK ở đây).
+ALTER TABLE nguoi_dung
+    ADD CONSTRAINT fk_nguoi_dung_co_so
+        FOREIGN KEY (ma_co_so)
+        REFERENCES co_so_san(ma_co_so)
+        ON DELETE SET NULL;
 
 -- =====================================================================
 -- 06. SÂN

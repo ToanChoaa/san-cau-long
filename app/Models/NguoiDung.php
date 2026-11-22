@@ -42,6 +42,7 @@ class NguoiDung extends Authenticatable
         'da_xac_thuc_dien_thoai',
         'lan_dang_nhap_cuoi',
         'ma_nguoi_tao',
+        'ma_co_so',
     ];
 
     /** Không bao giờ trả mật khẩu ra JSON / mảng. */
@@ -115,6 +116,32 @@ class NguoiDung extends Authenticatable
         return $this->hasRole(VaiTro::ADMIN, VaiTro::OWNER, VaiTro::STAFF);
     }
 
+    /**
+     * Người này có quyền thao tác trên cơ sở $coSo không?
+     * - ADMIN: mọi cơ sở.
+     * - OWNER: chỉ cơ sở do mình làm chủ (co_so_san.ma_chu_san).
+     * - STAFF: chỉ cơ sở được gắn (nguoi_dung.ma_co_so).
+     * - CUSTOMER: không.
+     */
+    public function coQuyenTrenCoSo(CoSoSan $coSo): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        if ($this->isOwner()) {
+            return (int) $coSo->ma_chu_san === (int) $this->ma_nguoi_dung;
+        }
+
+        if ($this->isStaff()) {
+            return $this->ma_co_so !== null
+                && (int) $this->ma_co_so === (int) $coSo->ma_co_so;
+        }
+
+        return false;
+    }
+
+
     // ----------------------------------------------------------------
     // Quan hệ
     // ----------------------------------------------------------------
@@ -122,6 +149,12 @@ class NguoiDung extends Authenticatable
     public function vaiTro(): BelongsTo
     {
         return $this->belongsTo(VaiTro::class, 'ma_vai_tro', 'ma_vai_tro');
+    }
+
+    /** Cơ sở mà nhân viên (STAFF) làm việc; NULL nếu không gắn cơ sở nào. */
+    public function coSo(): BelongsTo
+    {
+        return $this->belongsTo(CoSoSan::class, 'ma_co_so', 'ma_co_so');
     }
 
     public function nguoiTao(): BelongsTo

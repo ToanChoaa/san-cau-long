@@ -163,6 +163,9 @@ class SampleDataSeeder extends Seeder
             ]
         );
 
+        // Gắn nhân viên vào cơ sở (cột nguoi_dung.ma_co_so)
+        $staff->forceFill(['ma_co_so' => $coSo->ma_co_so])->save();
+
         $sansData = [
             ['ma_san_code' => 'SAN-01', 'ten_san' => 'Sân 1', 'so_san' => 1, 'loai_mat_san' => 'Thảm PVC tiêu chuẩn', 'loai_san' => 'TRONG_NHA'],
             ['ma_san_code' => 'SAN-02', 'ten_san' => 'Sân 2', 'so_san' => 2, 'loai_mat_san' => 'Thảm PVC tiêu chuẩn', 'loai_san' => 'TRONG_NHA'],
