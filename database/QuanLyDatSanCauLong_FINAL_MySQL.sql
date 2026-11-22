@@ -531,7 +531,12 @@ CREATE TABLE lich_dat_co_dinh (
 CREATE TABLE khuyen_mai (
     ma_khuyen_mai BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
 
-    ma_code VARCHAR(50) NOT NULL UNIQUE,
+    ma_code VARCHAR(50) NOT NULL,
+
+    -- NULL = khuyến mãi toàn hệ thống (chỉ ADMIN sửa); có giá trị = riêng cơ sở đó.
+    -- Cố ý không ON DELETE SET NULL: tránh khuyến mãi riêng biến thành toàn hệ thống.
+    ma_co_so BIGINT UNSIGNED NULL,
+
     ten_khuyen_mai VARCHAR(150) NOT NULL,
 
     loai_giam ENUM('PHAN_TRAM','SO_TIEN') NOT NULL,
@@ -550,6 +555,14 @@ CREATE TABLE khuyen_mai (
     so_luong_da_dung INT UNSIGNED NOT NULL DEFAULT 0,
 
     dang_hoat_dong BOOLEAN NOT NULL DEFAULT TRUE,
+
+    -- Hai cơ sở được dùng cùng tên mã. NULL (toàn hệ thống) không bị UNIQUE chặn trùng
+    -- => ứng dụng phải kiểm tra thêm (xem patch 2026-11-22_khuyen_mai_ma_co_so.sql).
+    CONSTRAINT uq_khuyen_mai_co_so_code UNIQUE (ma_co_so, ma_code),
+
+    CONSTRAINT fk_khuyen_mai_co_so
+        FOREIGN KEY (ma_co_so)
+        REFERENCES co_so_san(ma_co_so),
 
     CONSTRAINT ck_khuyen_mai_gia_tri
         CHECK (
@@ -571,7 +584,9 @@ CREATE TABLE khuyen_mai (
         CHECK (
             so_luong_toi_da IS NULL
             OR so_luong_da_dung <= so_luong_toi_da
-        )
+        ),
+
+    INDEX idx_khuyen_mai_ma_code (ma_code)
 ) ENGINE=InnoDB;
 
 -- =====================================================================

@@ -11,6 +11,8 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class KhuyenMaiController extends Controller
@@ -20,7 +22,11 @@ class KhuyenMaiController extends Controller
      */
     public function index(Request $request): View
     {
-        $query = KhuyenMai::query();
+        /** @var NguoiDung $user */
+        $user = Auth::user();
+
+        // Chỉ thấy khuyến mãi được phép xem (xem KhuyenMai::scopeHienThiCho)
+        $query = KhuyenMai::query()->hienThiCho($user)->with('coSo:ma_co_so,ten_co_so');
 
         // 1. Tìm kiếm theo từ khóa (mã code hoặc tên khuyến mãi)
         if ($request->filled('tu_khoa')) {
@@ -67,7 +73,16 @@ class KhuyenMaiController extends Controller
             abort(403, 'Bạn không có quyền tạo khuyến mãi mới.');
         }
 
-        return view('quan-tri.khuyen-mai.create');
+        $danhSachCoSo = $user->coSoDuocTaoKhuyenMai()->get();
+
+        // OWNER chưa có cơ sở nào thì chưa có phạm vi để tạo khuyến mãi
+        if ($user->isOwner() && $danhSachCoSo->isEmpty()) {
+            return redirect()
+                ->route('quan-tri.khuyen-mai.index')
+                ->with('loi', 'Bạn chưa sở hữu cơ sở nào nên chưa thể tạo khuyến mãi.');
+        }
+
+        return view('quan-tri.khuyen-mai.create', compact('danhSachCoSo'));
     }
 
     /**
@@ -95,7 +110,17 @@ class KhuyenMaiController extends Controller
         }
 
         try {
-            KhuyenMai::create($validated);
+            // Kiểm tra trùng mã LẠI trong transaction (khóa dòng) để 2 người tạo cùng lúc
+            // không cùng lọt qua. (UNIQUE ở DB không chặn được mã toàn hệ thống vì NULL.)
+            DB::transaction(function () use ($validated) {
+                if (KhuyenMai::maBiTrung($validated['ma_code'], isset($validated['ma_co_so']) ? (int) $validated['ma_co_so'] : null, null, true)) {
+                    throw ValidationException::withMessages([
+                        'ma_code' => 'Mã khuyến mãi này đã được dùng. Hãy chọn mã khác.',
+                    ]);
+                }
+
+                KhuyenMai::create($validated);
+            });
         } catch (QueryException $e) {
             return back()
                 ->withInput()
@@ -112,6 +137,15 @@ class KhuyenMaiController extends Controller
      */
     public function show(KhuyenMai $khuyenMai): View
     {
+        /** @var NguoiDung $user */
+        $user = Auth::user();
+
+        if (! $user->coQuyenXemKhuyenMai($khuyenMai)) {
+            abort(403, 'Bạn không có quyền xem khuyến mãi này.');
+        }
+
+        $khuyenMai->load('coSo:ma_co_so,ten_co_so');
+
         return view('quan-tri.khuyen-mai.show', compact('khuyenMai'));
     }
 
@@ -126,6 +160,9 @@ class KhuyenMaiController extends Controller
         if ($user->isStaff()) {
             abort(403, 'Bạn không có quyền chỉnh sửa khuyến mãi.');
         }
+
+        $this->kiemTraQuyenSua($user, $khuyenMai);
+        $khuyenMai->load('coSo:ma_co_so,ten_co_so');
 
         return view('quan-tri.khuyen-mai.edit', compact('khuyenMai'));
     }
@@ -179,6 +216,8 @@ class KhuyenMaiController extends Controller
             abort(403, 'Bạn không có quyền thay đổi trạng thái khuyến mãi.');
         }
 
+        $this->kiemTraQuyenSua($user, $khuyenMai);
+
         $khuyenMai->dang_hoat_dong = ! $khuyenMai->dang_hoat_dong;
         $khuyenMai->save();
 
@@ -189,5 +228,21 @@ class KhuyenMaiController extends Controller
         return redirect()
             ->route('quan-tri.khuyen-mai.index')
             ->with('thanh_cong', $thongBao);
+    }
+
+    /**
+     * ADMIN sửa được tất cả. OWNER chỉ sửa khuyến mãi của cơ sở mình;
+     * khuyến mãi toàn hệ thống chỉ ADMIN sửa.
+     * (Kiểm tra ở server cho cả sửa / tắt, không chỉ ẩn nút trên giao diện.)
+     */
+    private function kiemTraQuyenSua(NguoiDung $user, KhuyenMai $khuyenMai): void
+    {
+        if ($user->coQuyenSuaKhuyenMai($khuyenMai)) {
+            return;
+        }
+
+        abort(403, $khuyenMai->laToanHeThong()
+            ? 'Khuyến mãi toàn hệ thống chỉ quản trị viên được chỉnh sửa.'
+            : 'Bạn không có quyền chỉnh sửa khuyến mãi của cơ sở này.');
     }
 }

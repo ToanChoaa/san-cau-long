@@ -27,7 +27,7 @@
                class="inline-flex items-center px-4 py-2 border border-slate-300 rounded-lg text-sm font-medium text-slate-700 bg-white hover:bg-slate-50 transition shadow-sm">
                 Quay lại
             </a>
-            @if(in_array(auth()->user()->vaiTro->ma_vai_tro ?? '', ['ADMIN', 'OWNER']))
+            @if(auth()->user()->coQuyenSuaKhuyenMai($khuyenMai))
                 <a href="{{ route('quan-tri.khuyen-mai.edit', $khuyenMai) }}" 
                    class="inline-flex items-center px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-medium transition shadow-sm">
                     Chỉnh sửa
@@ -70,6 +70,10 @@
                 <div>
                     <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Mã khuyến mãi (Code)</label>
                     <p class="font-mono text-base font-bold text-slate-800">{{ $khuyenMai->ma_code }}</p>
+                </div>
+                <div>
+                    <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Phạm vi áp dụng</label>
+                    <p class="text-base font-semibold text-slate-800">{{ $khuyenMai->ten_pham_vi }}</p>
                 </div>
                 <div>
                     <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Tên chương trình</label>

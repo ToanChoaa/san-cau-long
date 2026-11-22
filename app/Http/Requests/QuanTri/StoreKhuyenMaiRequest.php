@@ -10,7 +10,7 @@ class StoreKhuyenMaiRequest extends FormRequest
 {
     /**
      * Xác định xem người dùng có quyền thêm khuyến mãi không.
-     * Chỉ ADMIN và OWNER có quyền.
+     * Chỉ ADMIN và OWNER có quyền (OWNER chỉ tạo cho cơ sở của mình - kiểm ở rule ma_co_so).
      */
     public function authorize(): bool
     {
@@ -28,6 +28,9 @@ class StoreKhuyenMaiRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $data = [];
+
+        // 0. Phạm vi: để trống = toàn hệ thống (NULL)
+        $data['ma_co_so'] = $this->filled('ma_co_so') ? $this->input('ma_co_so') : null;
 
         // 1. Chuẩn hóa mã code
         if ($this->has('ma_code')) {
@@ -68,14 +71,31 @@ class StoreKhuyenMaiRequest extends FormRequest
     public function rules(): array
     {
         $isPhanTram = $this->input('loai_giam') === KhuyenMai::LOAI_PHAN_TRAM;
+        $user = $this->user();
+
+        // ADMIN: để trống (toàn hệ thống) hoặc chọn 1 cơ sở bất kỳ.
+        // OWNER: BẮT BUỘC chọn 1 cơ sở do chính mình sở hữu (không được tạo mã toàn hệ thống).
+        $ruleCoSo = $user && $user->isOwner()
+            ? ['required', 'integer', Rule::exists('co_so_san', 'ma_co_so')->where('ma_chu_san', $user->ma_nguoi_dung)]
+            : ['nullable', 'integer', Rule::exists('co_so_san', 'ma_co_so')];
 
         return [
+            'ma_co_so' => $ruleCoSo,
             'ma_code' => [
                 'required',
                 'string',
                 'max:50',
                 'regex:/^[A-Z0-9_-]+$/',
-                Rule::unique('khuyen_mai', 'ma_code'),
+                function ($attribute, $value, $fail) {
+                    $maCoSo = $this->input('ma_co_so');
+                    $maCoSo = $maCoSo === null ? null : (int) $maCoSo;
+
+                    if (KhuyenMai::maBiTrung((string) $value, $maCoSo)) {
+                        $fail($maCoSo === null
+                            ? 'Mã khuyến mãi này đã được dùng (ở toàn hệ thống hoặc ở một cơ sở). Hãy chọn mã khác.'
+                            : 'Mã khuyến mãi này đã tồn tại ở cơ sở này hoặc trùng với một mã toàn hệ thống.');
+                    }
+                },
             ],
             'ten_khuyen_mai' => ['required', 'string', 'max:150'],
             'loai_giam' => ['required', 'in:PHAN_TRAM,SO_TIEN'],
@@ -100,6 +120,7 @@ class StoreKhuyenMaiRequest extends FormRequest
     public function attributes(): array
     {
         return [
+            'ma_co_so' => 'phạm vi (cơ sở)',
             'ma_code' => 'mã khuyến mãi',
             'ten_khuyen_mai' => 'tên khuyến mãi',
             'loai_giam' => 'loại giảm giá',
@@ -128,7 +149,8 @@ class StoreKhuyenMaiRequest extends FormRequest
             'date_format' => ':Attribute phải đúng định dạng ngày giờ (YYYY-MM-DD HH:MM).',
             'den_luc.after' => 'Thời gian kết thúc phải sau thời gian bắt đầu.',
             'ma_code.regex' => 'Mã khuyến mãi chỉ được chứa chữ cái, chữ số, gạch ngang (-) hoặc gạch dưới (_).',
-            'ma_code.unique' => 'Mã khuyến mãi này đã tồn tại trong hệ thống.',
+            'ma_co_so.required' => 'Bạn phải chọn một cơ sở của mình để tạo khuyến mãi.',
+            'ma_co_so.exists' => 'Cơ sở được chọn không hợp lệ hoặc không thuộc quyền của bạn.',
             'gia_tri_giam.max' => 'Giảm giá theo phần trăm không được vượt quá 100%.',
         ];
     }

@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
@@ -39,6 +41,7 @@ class KhuyenMai extends Model
 
     protected $fillable = [
         'ma_code',
+        'ma_co_so',
         'ten_khuyen_mai',
         'loai_giam',
         'gia_tri_giam',
@@ -64,6 +67,101 @@ class KhuyenMai extends Model
             'so_luong_da_dung' => 'integer',
             'dang_hoat_dong' => 'boolean',
         ];
+    }
+
+    /** Cơ sở sở hữu khuyến mãi; NULL = khuyến mãi toàn hệ thống. */
+    public function coSo(): BelongsTo
+    {
+        return $this->belongsTo(CoSoSan::class, 'ma_co_so', 'ma_co_so');
+    }
+
+    /** Khuyến mãi toàn hệ thống (chỉ ADMIN được sửa). */
+    public function laToanHeThong(): bool
+    {
+        return $this->ma_co_so === null;
+    }
+
+    /**
+     * Scope: các mã dùng được cho một cơ sở = mã toàn hệ thống (ma_co_so IS NULL)
+     * hoặc mã riêng của đúng cơ sở đó. Dùng khi áp mã lúc đặt sân.
+     *
+     * Quy tắc ưu tiên (ghi chú cho KhuyenMaiService, Giai đoạn 2.1): ứng dụng đã chặn
+     * không cho mã toàn hệ thống trùng tên mã cơ sở, nhưng nếu dữ liệu vẫn có 2 mã
+     * cùng tên thì chọn mã của cơ sở trước.
+     */
+    public function scopeApDungChoCoSo(Builder $query, int $maCoSo): Builder
+    {
+        return $query->where(function ($q) use ($maCoSo) {
+            $q->whereNull('ma_co_so')->orWhere('ma_co_so', $maCoSo);
+        });
+    }
+
+    /**
+     * Scope: khuyến mãi mà một người dùng được XEM trong khu quản trị.
+     * - ADMIN: tất cả.
+     * - OWNER: toàn hệ thống + của các cơ sở mình sở hữu.
+     * - STAFF: toàn hệ thống + của cơ sở mình được gắn.
+     * - Vai trò khác: không thấy gì.
+     */
+    public function scopeHienThiCho(Builder $query, NguoiDung $user): Builder
+    {
+        if ($user->isAdmin()) {
+            return $query;
+        }
+
+        if ($user->isOwner()) {
+            return $query->where(function ($q) use ($user) {
+                $q->whereNull('ma_co_so')
+                    ->orWhereIn('ma_co_so', CoSoSan::query()
+                        ->where('ma_chu_san', $user->ma_nguoi_dung)
+                        ->select('ma_co_so'));
+            });
+        }
+
+        if ($user->isStaff()) {
+            return $query->where(function ($q) use ($user) {
+                $q->whereNull('ma_co_so');
+                if ($user->ma_co_so !== null) {
+                    $q->orWhere('ma_co_so', $user->ma_co_so);
+                }
+            });
+        }
+
+        return $query->whereRaw('1 = 0');
+    }
+
+    /** Tên phạm vi để hiển thị: "Toàn hệ thống" hoặc tên cơ sở. */
+    public function getTenPhamViAttribute(): string
+    {
+        return $this->ma_co_so === null ? 'Toàn hệ thống' : ($this->coSo->ten_co_so ?? 'Cơ sở #'.$this->ma_co_so);
+    }
+
+    /**
+     * Mã code này có bị trùng không, nếu đặt trong phạm vi $maCoSo?
+     * - $maCoSo = NULL (toàn hệ thống): trùng nếu BẤT KỲ khuyến mãi nào đã dùng mã đó.
+     * - $maCoSo có giá trị: trùng nếu cùng cơ sở đã có mã đó, hoặc mã toàn hệ thống trùng tên.
+     * (Hai cơ sở khác nhau được dùng cùng tên mã.)
+     * $khoa = true: khóa các dòng trùng (dùng trong transaction để chống 2 người tạo cùng lúc).
+     */
+    public static function maBiTrung(string $maCode, ?int $maCoSo, ?int $boQuaMaKhuyenMai = null, bool $khoa = false): bool
+    {
+        $query = static::query()->where('ma_code', $maCode);
+
+        if ($boQuaMaKhuyenMai !== null) {
+            $query->where('ma_khuyen_mai', '<>', $boQuaMaKhuyenMai);
+        }
+
+        if ($maCoSo !== null) {
+            $query->where(function ($q) use ($maCoSo) {
+                $q->whereNull('ma_co_so')->orWhere('ma_co_so', $maCoSo);
+            });
+        }
+
+        if ($khoa) {
+            $query->lockForUpdate();
+        }
+
+        return $query->exists();
     }
 
     public function donDatSans(): HasMany

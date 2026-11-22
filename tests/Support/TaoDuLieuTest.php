@@ -3,6 +3,7 @@
 namespace Tests\Support;
 
 use App\Models\CoSoSan;
+use App\Models\KhuyenMai;
 use App\Models\NguoiDung;
 use App\Models\San;
 use App\Models\VaiTro;
@@ -91,5 +92,23 @@ trait TaoDuLieuTest
             'gio_ket_thuc' => $gioKetThuc,
             'trang_thai' => $trangThai,
         ]);
+    }
+
+    /** Tạo khuyến mãi; $coSo = null nghĩa là khuyến mãi toàn hệ thống. */
+    protected function taoKhuyenMai(?CoSoSan $coSo = null, array $them = []): KhuyenMai
+    {
+        return KhuyenMai::create(array_merge([
+            'ma_code' => 'KM'.strtoupper($this->duyNhat()),
+            'ma_co_so' => $coSo?->ma_co_so,
+            'ten_khuyen_mai' => 'Khuyến mãi test',
+            'loai_giam' => 'PHAN_TRAM',
+            'gia_tri_giam' => 10,
+            'giam_toi_da' => 50000,
+            'don_hang_toi_thieu' => 0,
+            'ap_dung_cho' => 'TAT_CA',
+            'tu_luc' => now()->subDay(),
+            'den_luc' => now()->addMonth(),
+            'dang_hoat_dong' => true,
+        ], $them));
     }
 }

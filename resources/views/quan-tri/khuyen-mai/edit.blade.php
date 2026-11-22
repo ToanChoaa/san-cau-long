@@ -32,6 +32,13 @@
         @csrf
         @method('PUT')
 
+        <!-- Phạm vi (không đổi được khi sửa) -->
+        <div class="rounded-lg bg-gray-50 border border-gray-200 px-4 py-3 text-sm text-gray-700">
+            <span class="font-semibold">Phạm vi áp dụng:</span>
+            {{ $khuyenMai->ten_pham_vi }}
+            <span class="text-xs text-gray-500">(không thể đổi sau khi tạo)</span>
+        </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
             <!-- Mã code khuyến mãi -->
             <div>

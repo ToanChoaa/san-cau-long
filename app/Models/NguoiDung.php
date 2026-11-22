@@ -142,6 +142,55 @@ class NguoiDung extends Authenticatable
     }
 
 
+    /** Được XEM khuyến mãi này không? (khớp với KhuyenMai::scopeHienThiCho) */
+    public function coQuyenXemKhuyenMai(KhuyenMai $khuyenMai): bool
+    {
+        if ($this->isAdmin() || $khuyenMai->ma_co_so === null) {
+            return $this->isQuanTri();
+        }
+
+        if ($this->isOwner()) {
+            return CoSoSan::where('ma_co_so', $khuyenMai->ma_co_so)
+                ->where('ma_chu_san', $this->ma_nguoi_dung)->exists();
+        }
+
+        return $this->isStaff() && (int) $this->ma_co_so === (int) $khuyenMai->ma_co_so;
+    }
+
+    /**
+     * Được TẠO/SỬA/TẮT khuyến mãi này không?
+     * - ADMIN: tất cả.
+     * - OWNER: chỉ khuyến mãi của cơ sở mình sở hữu (toàn hệ thống chỉ được xem).
+     * - STAFF, CUSTOMER: không.
+     */
+    public function coQuyenSuaKhuyenMai(KhuyenMai $khuyenMai): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        if ($this->isOwner() && $khuyenMai->ma_co_so !== null) {
+            return CoSoSan::where('ma_co_so', $khuyenMai->ma_co_so)
+                ->where('ma_chu_san', $this->ma_nguoi_dung)->exists();
+        }
+
+        return false;
+    }
+
+    /** Danh sách cơ sở mà người này được tạo khuyến mãi riêng cho (ADMIN: tất cả, OWNER: của mình). */
+    public function coSoDuocTaoKhuyenMai()
+    {
+        $query = CoSoSan::query()->orderBy('ten_co_so');
+
+        if ($this->isAdmin()) {
+            return $query;
+        }
+
+        return $this->isOwner()
+            ? $query->where('ma_chu_san', $this->ma_nguoi_dung)
+            : $query->whereRaw('1 = 0');
+    }
+
     // ----------------------------------------------------------------
     // Quan hệ
     // ----------------------------------------------------------------

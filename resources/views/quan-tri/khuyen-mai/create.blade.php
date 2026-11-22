@@ -31,6 +31,36 @@
     <form action="{{ route('quan-tri.khuyen-mai.store') }}" method="POST" class="bg-white rounded-xl border border-gray-200 shadow-sm p-6 sm:p-8 space-y-6">
         @csrf
 
+        <!-- Phạm vi áp dụng -->
+        <div>
+            <label for="ma_co_so" class="block text-sm font-semibold text-gray-700 mb-1">
+                Phạm vi áp dụng @if (Auth::user()->isOwner())<span class="text-red-500">*</span>@endif
+            </label>
+            <select
+                name="ma_co_so"
+                id="ma_co_so"
+                @if (Auth::user()->isOwner()) required @endif
+                class="w-full px-3.5 py-2.5 border @error('ma_co_so') border-red-300 ring-1 ring-red-300 @else border-gray-300 @enderror rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+            >
+                @if (Auth::user()->isAdmin())
+                    <option value="">Toàn hệ thống (mọi cơ sở)</option>
+                @else
+                    <option value="">-- Chọn cơ sở --</option>
+                @endif
+                @foreach ($danhSachCoSo as $coSo)
+                    <option value="{{ $coSo->ma_co_so }}" {{ (string) old('ma_co_so') === (string) $coSo->ma_co_so ? 'selected' : '' }}>
+                        {{ $coSo->ten_co_so }}
+                    </option>
+                @endforeach
+            </select>
+            <p class="text-xs text-gray-500 mt-1">
+                Mã riêng của một cơ sở chỉ dùng được khi đặt sân ở cơ sở đó. Mã toàn hệ thống do quản trị viên tạo và dùng được ở mọi cơ sở.
+            </p>
+            @error('ma_co_so')
+                <p class="text-xs text-red-600 mt-1 font-medium">{{ $message }}</p>
+            @enderror
+        </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
             <!-- Mã code khuyến mãi -->
             <div>

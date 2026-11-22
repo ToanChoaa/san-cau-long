@@ -9,13 +9,16 @@ use Illuminate\Validation\Rule;
 class UpdateKhuyenMaiRequest extends FormRequest
 {
     /**
-     * Xác định xem người dùng có quyền cập nhật khuyến mãi không.
-     * Chỉ ADMIN và OWNER có quyền.
+     * Xác định xem người dùng có quyền cập nhật khuyến mãi này không.
+     * ADMIN: tất cả. OWNER: chỉ khuyến mãi của cơ sở mình (toàn hệ thống chỉ xem).
+     * Phạm vi (ma_co_so) không cho đổi khi sửa.
      */
     public function authorize(): bool
     {
         $user = $this->user();
-        return $user && ($user->isAdmin() || $user->isOwner());
+        $khuyenMai = $this->route('khuyenMai');
+
+        return $user && $khuyenMai instanceof KhuyenMai && $user->coQuyenSuaKhuyenMai($khuyenMai);
     }
 
     /**
@@ -75,7 +78,17 @@ class UpdateKhuyenMaiRequest extends FormRequest
                 'string',
                 'max:50',
                 'regex:/^[A-Z0-9_-]+$/',
-                Rule::unique('khuyen_mai', 'ma_code')->ignore($maKhuyenMai, 'ma_khuyen_mai'),
+                function ($attribute, $value, $fail) use ($khuyenMai, $maKhuyenMai) {
+                    $maCoSo = $khuyenMai instanceof KhuyenMai && $khuyenMai->ma_co_so !== null
+                        ? (int) $khuyenMai->ma_co_so
+                        : null;
+
+                    if (KhuyenMai::maBiTrung((string) $value, $maCoSo, $maKhuyenMai ? (int) $maKhuyenMai : null)) {
+                        $fail($maCoSo === null
+                            ? 'Mã khuyến mãi này đã được dùng (ở toàn hệ thống hoặc ở một cơ sở). Hãy chọn mã khác.'
+                            : 'Mã khuyến mãi này đã tồn tại ở cơ sở này hoặc trùng với một mã toàn hệ thống.');
+                    }
+                },
             ],
             'ten_khuyen_mai' => ['required', 'string', 'max:150'],
             'loai_giam' => ['required', 'in:PHAN_TRAM,SO_TIEN'],
@@ -137,7 +150,6 @@ class UpdateKhuyenMaiRequest extends FormRequest
             'date_format' => ':Attribute phải đúng định dạng ngày giờ (YYYY-MM-DD HH:MM).',
             'den_luc.after' => 'Thời gian kết thúc phải sau thời gian bắt đầu.',
             'ma_code.regex' => 'Mã khuyến mãi chỉ được chứa chữ cái, chữ số, gạch ngang (-) hoặc gạch dưới (_).',
-            'ma_code.unique' => 'Mã khuyến mãi này đã tồn tại trong hệ thống.',
             'gia_tri_giam.max' => 'Giảm giá theo phần trăm không được vượt quá 100%.',
         ];
     }
