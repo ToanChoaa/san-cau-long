@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\QuanTri;
 
+use App\Http\Controllers\Concerns\KiemTraQuyenCoSo;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\QuanTri\StoreCoSoSanRequest;
 use App\Http\Requests\QuanTri\UpdateCoSoSanRequest;
 use App\Models\CoSoSan;
 use App\Models\NguoiDung;
 use App\Models\VaiTro;
+use App\Services\KiemTraDonSapToiService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -15,6 +17,8 @@ use Illuminate\View\View;
 
 class CoSoSanController extends Controller
 {
+    use KiemTraQuyenCoSo;
+
     /**
      * Danh sách cơ sở sân.
      * ADMIN và STAFF xem được tất cả; OWNER chỉ xem cơ sở của mình.
@@ -111,7 +115,7 @@ class CoSoSanController extends Controller
         /** @var NguoiDung $user */
         $user = Auth::user();
 
-        $this->kiemTraQuyenTruyCap($user, $coSo);
+        $this->kiemTraQuyenCoSo($user, $coSo);
 
         $coSo->load(['chuSan', 'sans']);
         $coSo->loadCount('sans');
@@ -131,7 +135,7 @@ class CoSoSanController extends Controller
             abort(403, 'Bạn không có quyền chỉnh sửa cơ sở sân.');
         }
 
-        $this->kiemTraQuyenTruyCap($user, $coSo);
+        $this->kiemTraQuyenCoSo($user, $coSo);
 
         $danhSachChuSan = collect();
         if ($user->isAdmin()) {
@@ -147,7 +151,7 @@ class CoSoSanController extends Controller
     /**
      * Cập nhật thông tin cơ sở sân.
      */
-    public function update(UpdateCoSoSanRequest $request, CoSoSan $coSo): RedirectResponse
+    public function update(UpdateCoSoSanRequest $request, CoSoSan $coSo, KiemTraDonSapToiService $kiemTraDon): RedirectResponse
     {
         /** @var NguoiDung $user */
         $user = Auth::user();
@@ -156,7 +160,7 @@ class CoSoSanController extends Controller
             abort(403, 'Bạn không có quyền chỉnh sửa cơ sở sân.');
         }
 
-        $this->kiemTraQuyenTruyCap($user, $coSo);
+        $this->kiemTraQuyenCoSo($user, $coSo);
 
         $validated = $request->validated();
 
@@ -166,6 +170,14 @@ class CoSoSanController extends Controller
         }
 
         $validated['dang_hoat_dong'] = $request->boolean('dang_hoat_dong');
+
+        // Tắt cơ sở: phải không còn đơn đặt sắp tới ở bất kỳ sân nào.
+        if ($coSo->dang_hoat_dong && ! $validated['dang_hoat_dong']) {
+            $thongBao = $kiemTraDon->thongBaoChan($kiemTraDon->layTheoCoSo($coSo), 'ngừng hoạt động cơ sở này');
+            if ($thongBao) {
+                return back()->withInput()->with('loi', $thongBao);
+            }
+        }
 
         $coSo->update($validated);
 
@@ -178,7 +190,7 @@ class CoSoSanController extends Controller
      * Chuyển đổi trạng thái hoạt động (Ngừng hoạt động / Kích hoạt lại).
      * Tuyệt đối không xóa cứng bản ghi để bảo toàn dữ liệu.
      */
-    public function destroy(CoSoSan $coSo): RedirectResponse
+    public function destroy(CoSoSan $coSo, KiemTraDonSapToiService $kiemTraDon): RedirectResponse
     {
         /** @var NguoiDung $user */
         $user = Auth::user();
@@ -187,7 +199,14 @@ class CoSoSanController extends Controller
             abort(403, 'Bạn không có quyền thay đổi trạng thái cơ sở sân.');
         }
 
-        $this->kiemTraQuyenTruyCap($user, $coSo);
+        $this->kiemTraQuyenCoSo($user, $coSo);
+
+        if ($coSo->dang_hoat_dong) {
+            $thongBao = $kiemTraDon->thongBaoChan($kiemTraDon->layTheoCoSo($coSo), 'ngừng hoạt động cơ sở này');
+            if ($thongBao) {
+                return back()->with('loi', $thongBao);
+            }
+        }
 
         $coSo->dang_hoat_dong = ! $coSo->dang_hoat_dong;
         $coSo->save();
@@ -199,15 +218,5 @@ class CoSoSanController extends Controller
         return redirect()
             ->route('quan-tri.co-so.index')
             ->with('thanh_cong', $thongBao);
-    }
-
-    /**
-     * Kiểm tra quyền truy cập cơ sở: OWNER chỉ được truy cập cơ sở của chính mình.
-     */
-    private function kiemTraQuyenTruyCap(NguoiDung $user, CoSoSan $coSo): void
-    {
-        if ($user->isOwner() && (int) $coSo->ma_chu_san !== (int) $user->ma_nguoi_dung) {
-            abort(403, 'Bạn không có quyền truy cập cơ sở này.');
-        }
     }
 }

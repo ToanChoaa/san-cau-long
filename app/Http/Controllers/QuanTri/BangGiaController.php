@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\QuanTri;
 
+use App\Http\Controllers\Concerns\KiemTraQuyenCoSo;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\QuanTri\StoreBangGiaRequest;
 use App\Http\Requests\QuanTri\UpdateBangGiaRequest;
@@ -18,6 +19,8 @@ use Illuminate\View\View;
 
 class BangGiaController extends Controller
 {
+    use KiemTraQuyenCoSo;
+
     /**
      * Hiển thị bảng giá của một sân thuộc cơ sở.
      * Sắp xếp theo gio_bat_dau, sau đó gio_ket_thuc.
@@ -223,9 +226,7 @@ class BangGiaController extends Controller
     private function kiemTraLienKetVaQuyen(NguoiDung $user, CoSoSan $coSo, San $san, ?BangGiaSan $bangGia = null): void
     {
         // Kiểm tra quyền của OWNER trên cơ sở
-        if ($user->isOwner() && (int) $coSo->ma_chu_san !== (int) $user->ma_nguoi_dung) {
-            abort(403, 'Bạn không có quyền quản lý cơ sở này.');
-        }
+        $this->kiemTraQuyenCoSo($user, $coSo);
 
         // Kiểm tra sân phải thuộc đúng cơ sở
         if ((int) $san->ma_co_so !== (int) $coSo->ma_co_so) {

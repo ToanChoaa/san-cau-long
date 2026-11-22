@@ -32,7 +32,7 @@ class DangKyController extends Controller
             'ho_ten' => ['required', 'string', 'max:150'],
             'so_dien_thoai' => ['required', 'string', 'regex:/^0\d{9}$/'],
             'email' => ['required', 'string', 'email', 'max:255'],
-            'mat_khau' => ['required', 'string', 'min:6', 'confirmed'],
+            'mat_khau' => ['required', 'string', 'min:8', 'confirmed'],
         ], [
             'required' => ':attribute không được để trống.',
             'string' => ':attribute phải là chuỗi ký tự.',

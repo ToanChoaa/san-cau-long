@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\QuanTri;
 
+use App\Http\Controllers\Concerns\KiemTraQuyenCoSo;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\QuanTri\StoreSanRequest;
 use App\Http\Requests\QuanTri\UpdateSanRequest;
 use App\Models\CoSoSan;
 use App\Models\NguoiDung;
 use App\Models\San;
+use App\Services\KiemTraDonSapToiService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -15,6 +17,8 @@ use Illuminate\View\View;
 
 class SanController extends Controller
 {
+    use KiemTraQuyenCoSo;
+
     /**
      * Danh sách sân trực thuộc một cơ sở.
      * Sắp xếp theo thứ tự số sân (so_san).
@@ -129,7 +133,7 @@ class SanController extends Controller
     /**
      * Cập nhật thông tin sân.
      */
-    public function update(UpdateSanRequest $request, CoSoSan $coSo, San $san): RedirectResponse
+    public function update(UpdateSanRequest $request, CoSoSan $coSo, San $san, KiemTraDonSapToiService $kiemTraDon): RedirectResponse
     {
         /** @var NguoiDung $user */
         $user = Auth::user();
@@ -141,6 +145,15 @@ class SanController extends Controller
         $this->kiemTraSohuuSanVaCoSo($user, $coSo, $san);
 
         $validated = $request->validated();
+
+        // Đổi sang TAM_KHOA / NGUNG_HOAT_DONG: phải không còn đơn đặt sắp tới.
+        if ($validated['trang_thai'] !== San::TRANG_THAI_HOAT_DONG
+            && $validated['trang_thai'] !== $san->trang_thai) {
+            $thongBao = $kiemTraDon->thongBaoChan($kiemTraDon->layTheoSan($san), 'ngừng hoặc khóa sân này');
+            if ($thongBao) {
+                return back()->withInput()->with('loi', $thongBao);
+            }
+        }
 
         $san->update($validated);
 
@@ -154,7 +167,7 @@ class SanController extends Controller
      * - Nếu đang HOAT_DONG -> chuyển sang NGUNG_HOAT_DONG.
      * - Nếu đang NGUNG_HOAT_DONG hoặc TAM_KHOA -> chuyển sang HOAT_DONG.
      */
-    public function destroy(CoSoSan $coSo, San $san): RedirectResponse
+    public function destroy(CoSoSan $coSo, San $san, KiemTraDonSapToiService $kiemTraDon): RedirectResponse
     {
         /** @var NguoiDung $user */
         $user = Auth::user();
@@ -166,6 +179,11 @@ class SanController extends Controller
         $this->kiemTraSohuuSanVaCoSo($user, $coSo, $san);
 
         if ($san->trang_thai === San::TRANG_THAI_HOAT_DONG) {
+            $thongBao = $kiemTraDon->thongBaoChan($kiemTraDon->layTheoSan($san), 'ngừng hoạt động sân này');
+            if ($thongBao) {
+                return back()->with('loi', $thongBao);
+            }
+
             $san->trang_thai = San::TRANG_THAI_NGUNG_HOAT_DONG;
             $thongBao = "Đã chuyển sân '{$san->ten_san}' sang trạng thái Ngừng hoạt động.";
         } else {
@@ -178,16 +196,6 @@ class SanController extends Controller
         return redirect()
             ->route('quan-tri.san.index', $coSo)
             ->with('thanh_cong', $thongBao);
-    }
-
-    /**
-     * Kiểm tra quyền của người dùng đối với cơ sở sân.
-     */
-    private function kiemTraQuyenCoSo(NguoiDung $user, CoSoSan $coSo): void
-    {
-        if ($user->isOwner() && (int) $coSo->ma_chu_san !== (int) $user->ma_nguoi_dung) {
-            abort(403, 'Bạn không có quyền quản lý sân thuộc cơ sở này.');
-        }
     }
 
     /**

@@ -81,7 +81,7 @@
                     id="mat_khau"
                     required
                     autocomplete="new-password"
-                    placeholder="Tối thiểu 6 ký tự"
+                    placeholder="Tối thiểu 8 ký tự"
                     class="w-full px-4 py-2.5 rounded-lg border @error('mat_khau') border-red-500 bg-red-50/30 @else border-gray-300 @enderror focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition text-sm text-gray-900"
                 >
                 @error('mat_khau')

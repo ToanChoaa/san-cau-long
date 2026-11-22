@@ -105,15 +105,15 @@ Route::middleware(['auth'])->prefix('quan-tri')->name('quan-tri.')->group(functi
         Route::middleware('vai_tro:ADMIN,OWNER')->group(function () {
             Route::get('/them-moi', [NgayDacBietController::class, 'create'])->name('create');
             Route::post('/', [NgayDacBietController::class, 'store'])->name('store');
-            Route::get('/{ngayDacBiet}/chinh-sua', [NgayDacBietController::class, 'edit'])->name('edit');
-            Route::put('/{ngayDacBiet}', [NgayDacBietController::class, 'update'])->name('update');
-            Route::delete('/{ngayDacBiet}', [NgayDacBietController::class, 'destroy'])->name('destroy');
+            Route::get('/{ngayDacBiet}/chinh-sua', [NgayDacBietController::class, 'edit'])->whereNumber('ngayDacBiet')->name('edit');
+            Route::put('/{ngayDacBiet}', [NgayDacBietController::class, 'update'])->whereNumber('ngayDacBiet')->name('update');
+            Route::delete('/{ngayDacBiet}', [NgayDacBietController::class, 'destroy'])->whereNumber('ngayDacBiet')->name('destroy');
         });
 
         // Nhóm xem danh sách và chi tiết (ADMIN, OWNER, STAFF)
         Route::middleware('vai_tro:ADMIN,OWNER,STAFF')->group(function () {
             Route::get('/', [NgayDacBietController::class, 'index'])->name('index');
-            Route::get('/{ngayDacBiet}', [NgayDacBietController::class, 'show'])->name('show');
+            Route::get('/{ngayDacBiet}', [NgayDacBietController::class, 'show'])->whereNumber('ngayDacBiet')->name('show');
         });
     });
 
