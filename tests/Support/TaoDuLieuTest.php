@@ -1,0 +1,95 @@
+<?php
+
+namespace Tests\Support;
+
+use App\Models\CoSoSan;
+use App\Models\NguoiDung;
+use App\Models\San;
+use App\Models\VaiTro;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Helper tạo dữ liệu nhỏ cho test.
+ * Dùng cùng trait DatabaseTransactions nên mọi thứ tự rollback sau mỗi test.
+ */
+trait TaoDuLieuTest
+{
+    private int $demDuLieu = 0;
+
+    protected function duyNhat(): string
+    {
+        return (string) (++$this->demDuLieu).substr(uniqid(), -6);
+    }
+
+    protected function taoNguoiDung(string $maVaiTro, array $them = []): NguoiDung
+    {
+        $n = $this->duyNhat();
+
+        $nguoiDung = new NguoiDung();
+        $nguoiDung->forceFill(array_merge([
+            'ma_vai_tro' => VaiTro::where('ma_code', $maVaiTro)->value('ma_vai_tro'),
+            'ho_ten' => "Test {$maVaiTro} {$n}",
+            'so_dien_thoai' => '09'.str_pad(substr($n, 0, 8), 8, '0'),
+            'email' => strtolower($maVaiTro)."{$n}@test.local",
+            'mat_khau_hash' => 'MatKhauTest123',
+            'trang_thai' => 'ACTIVE',
+        ], $them))->save();
+
+        return $nguoiDung;
+    }
+
+    protected function taoCoSo(NguoiDung $chuSan, array $them = []): CoSoSan
+    {
+        $n = $this->duyNhat();
+
+        return CoSoSan::create(array_merge([
+            'ma_chu_san' => $chuSan->ma_nguoi_dung,
+            'ma_co_so_code' => "CS-T{$n}",
+            'ten_co_so' => "Cơ sở test {$n}",
+            'dia_chi' => '1 Đường Test',
+            'tinh_thanh' => 'TP. Hồ Chí Minh',
+            'gio_mo_cua' => '05:00:00',
+            'gio_dong_cua' => '22:00:00',
+            'dang_hoat_dong' => true,
+        ], $them));
+    }
+
+    protected function taoSan(CoSoSan $coSo, array $them = []): San
+    {
+        $soSan = ((int) $coSo->sans()->max('so_san')) + 1;
+
+        return San::create(array_merge([
+            'ma_co_so' => $coSo->ma_co_so,
+            'ma_san_code' => "S{$soSan}-".$this->duyNhat(),
+            'ten_san' => "Sân {$soSan}",
+            'so_san' => $soSan,
+            'loai_san' => 'TRONG_NHA',
+            'trang_thai' => 'HOAT_DONG',
+        ], $them));
+    }
+
+    /**
+     * Tạo 1 đơn + 1 chi tiết đặt sân (chèn thẳng vào DB, không qua service đặt sân).
+     * Trả về mã chi tiết.
+     */
+    protected function taoLuotDat(San $san, string $ngay, string $trangThai = 'DA_DAT', string $gioBatDau = '18:00:00', string $gioKetThuc = '19:00:00'): int
+    {
+        $khach = $this->taoNguoiDung(VaiTro::CUSTOMER);
+
+        $maDon = DB::table('don_dat_san')->insertGetId([
+            'ma_don_code' => 'T'.$this->duyNhat(),
+            'ma_khach_hang' => $khach->ma_nguoi_dung,
+            'trang_thai' => $trangThai === 'DA_DAT' ? 'DA_XAC_NHAN' : $trangThai,
+            'thoi_gian_het_han_giu_cho' => now()->addMinutes(15),
+        ]);
+
+        return DB::table('chi_tiet_dat_san')->insertGetId([
+            'ma_don_dat' => $maDon,
+            'ma_san' => $san->ma_san,
+            'ngay_choi' => $ngay,
+            'gio_bat_dau' => $gioBatDau,
+            'gio_ket_thuc' => $gioKetThuc,
+            'trang_thai' => $trangThai,
+        ]);
+    }
+}
