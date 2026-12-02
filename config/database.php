@@ -59,6 +59,9 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
+            // Múi giờ phiên MySQL phải khớp APP_TIMEZONE: hạn giữ chỗ ghi bằng giờ PHP
+            // nhưng sp_giai_phong_giu_cho_het_han so với NOW() của MySQL.
+            'timezone' => env('DB_TIMEZONE', '+07:00'),
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],

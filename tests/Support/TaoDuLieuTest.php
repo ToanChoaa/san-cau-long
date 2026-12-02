@@ -118,11 +118,42 @@ trait TaoDuLieuTest
     {
         return NgayDacBiet::create(array_merge([
             'ma_co_so' => $coSo?->ma_co_so,
-            'ngay' => $ngay ?? now()->addDays(1000 + (int) substr($this->duyNhat(), 0, 3))->toDateString(),
+            'ngay' => $ngay ?? now()->addDays(1000 + (++$this->demDuLieu))->toDateString(), // bộ đếm: mỗi lần gọi một ngày khác, không ngẫu nhiên
             'ten_ngay' => 'Ngày test',
             'loai_ngay' => 'NGAY_LE',
             'ap_dung_gia_ngay_le' => true,
             'dang_hoat_dong' => true,
         ], $them));
+    }
+
+    /**
+     * Bảng giá phủ 05:00-22:00 cho mọi loại ngày, khách VANG_LAI và THANH_VIEN.
+     * Mỗi loại ngày có 2 khung: 05:00-16:00 (giá thấp) và 16:00-22:00 (giá cao điểm).
+     *
+     * @param  array<string, array{0: int, 1: int}>  $gia  loai_ngay => [giá thấp, giá cao điểm] cho VANG_LAI
+     */
+    protected function taoBangGiaDayDu(San $san, array $gia = [], int $giamThanhVien = 10000): void
+    {
+        $gia = array_merge([
+            'NGAY_THUONG' => [60000, 100000],
+            'CUOI_TUAN' => [70000, 110000],
+            'NGAY_LE' => [150000, 150000],
+        ], $gia);
+
+        foreach ($gia as $loaiNgay => [$thap, $cao]) {
+            foreach (['VANG_LAI' => 0, 'THANH_VIEN' => $giamThanhVien] as $loaiKhach => $giam) {
+                foreach ([['05:00:00', '16:00:00', $thap], ['16:00:00', '22:00:00', $cao]] as [$tu, $den, $gia1]) {
+                    DB::table('bang_gia_san')->insert([
+                        'ma_san' => $san->ma_san,
+                        'loai_ngay' => $loaiNgay,
+                        'loai_khach' => $loaiKhach,
+                        'gio_bat_dau' => $tu,
+                        'gio_ket_thuc' => $den,
+                        'gia_moi_gio' => $gia1 - $giam,
+                        'dang_hoat_dong' => 1,
+                    ]);
+                }
+            }
+        }
     }
 }
