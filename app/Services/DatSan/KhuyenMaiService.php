@@ -1,0 +1,97 @@
+<?php
+
+namespace App\Services\DatSan;
+
+use App\Exceptions\DatSan\KhuyenMaiKhongHopLeException;
+use App\Models\KhuyenMai;
+
+/**
+ * Áp mã khuyến mãi cho một đơn đặt sân.
+ *
+ * PHẢI gọi bên trong transaction đặt sân: hàm khóa dòng khuyen_mai (lockForUpdate)
+ * và tăng so_luong_da_dung, để 2 đơn cùng lúc không dùng quá số lượt.
+ */
+class KhuyenMaiService
+{
+    /**
+     * Tìm mã dùng được cho cơ sở của đơn, kiểm tra điều kiện, giữ 1 lượt dùng.
+     *
+     * Quy tắc tìm mã: chỉ mã chung (ma_co_so NULL) hoặc mã riêng của đúng cơ sở;
+     * nếu có cả 2 cùng tên thì ưu tiên mã của cơ sở.
+     *
+     * @return array{khuyenMai: KhuyenMai, tienGiam: float}
+     *
+     * @throws KhuyenMaiKhongHopLeException
+     */
+    public function apDung(string $maCode, int $maCoSo, string $loaiKhach, float $tienSan): array
+    {
+        $maCode = strtoupper(preg_replace('/\s+/', '', $maCode));
+
+        $khuyenMai = KhuyenMai::query()
+            ->where('ma_code', $maCode)
+            ->apDungChoCoSo($maCoSo)
+            ->orderByRaw('ma_co_so IS NULL') // mã của cơ sở (FALSE = 0) đứng trước mã chung
+            ->lockForUpdate()
+            ->first();
+
+        if (! $khuyenMai) {
+            throw new KhuyenMaiKhongHopLeException("Mã khuyến mãi '{$maCode}' không tồn tại hoặc không áp dụng cho cơ sở này.");
+        }
+
+        $this->kiemTraDieuKien($khuyenMai, $loaiKhach, $tienSan);
+
+        $tienGiam = $this->tinhTienGiam($khuyenMai, $tienSan);
+
+        $khuyenMai->increment('so_luong_da_dung');
+
+        return ['khuyenMai' => $khuyenMai, 'tienGiam' => $tienGiam];
+    }
+
+    /**
+     * @throws KhuyenMaiKhongHopLeException
+     */
+    private function kiemTraDieuKien(KhuyenMai $khuyenMai, string $loaiKhach, float $tienSan): void
+    {
+        $now = now();
+
+        if (! $khuyenMai->dang_hoat_dong) {
+            throw new KhuyenMaiKhongHopLeException("Mã '{$khuyenMai->ma_code}' đang tạm ngừng.");
+        }
+
+        if ($now->lt($khuyenMai->tu_luc) || $now->gt($khuyenMai->den_luc)) {
+            throw new KhuyenMaiKhongHopLeException("Mã '{$khuyenMai->ma_code}' chưa đến hoặc đã hết thời gian áp dụng.");
+        }
+
+        if ($khuyenMai->so_luong_toi_da !== null && $khuyenMai->so_luong_da_dung >= $khuyenMai->so_luong_toi_da) {
+            throw new KhuyenMaiKhongHopLeException("Mã '{$khuyenMai->ma_code}' đã hết lượt sử dụng.");
+        }
+
+        if ($khuyenMai->ap_dung_cho !== KhuyenMai::AP_DUNG_TAT_CA && $khuyenMai->ap_dung_cho !== $loaiKhach) {
+            throw new KhuyenMaiKhongHopLeException("Mã '{$khuyenMai->ma_code}' không áp dụng cho loại khách của bạn.");
+        }
+
+        if ($tienSan < (float) $khuyenMai->don_hang_toi_thieu) {
+            $toiThieu = number_format((float) $khuyenMai->don_hang_toi_thieu, 0, ',', '.');
+            throw new KhuyenMaiKhongHopLeException("Mã '{$khuyenMai->ma_code}' chỉ áp dụng cho đơn từ {$toiThieu} đ.");
+        }
+    }
+
+    /**
+     * Phần trăm: làm tròn đến đồng, không vượt giam_toi_da (nếu có).
+     * Số tiền cố định: không vượt tiền sân.
+     */
+    private function tinhTienGiam(KhuyenMai $khuyenMai, float $tienSan): float
+    {
+        if ($khuyenMai->loai_giam === KhuyenMai::LOAI_PHAN_TRAM) {
+            $tienGiam = round($tienSan * (float) $khuyenMai->gia_tri_giam / 100);
+
+            if ($khuyenMai->giam_toi_da !== null) {
+                $tienGiam = min($tienGiam, (float) $khuyenMai->giam_toi_da);
+            }
+        } else {
+            $tienGiam = (float) $khuyenMai->gia_tri_giam;
+        }
+
+        return min($tienGiam, $tienSan);
+    }
+}
