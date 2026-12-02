@@ -1,0 +1,63 @@
+<?php
+
+namespace App\Http\Controllers\QuanTri;
+
+use App\Exceptions\DatSan\DatSanException;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\DatSan\DatSanQuayRequest;
+use App\Models\NguoiDung;
+use App\Services\DatSan\DatSanService;
+use App\Services\DatSan\KhachTaiQuayService;
+use App\Services\DatSan\KhungGioDat;
+use App\Services\DatSan\LuoiGioService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
+
+/**
+ * Đặt sân tại quầy: nhân viên chọn ô trên lưới, nhập SĐT khách, chọn kiểu giữ chỗ
+ * (khách đang ở quầy: 15 phút / khách đặt trước, trả sau: giữ đến giờ chơi).
+ * Đơn tạo ở GIU_CHO giống đơn online; thu tiền ở trang chi tiết đơn.
+ */
+class DatSanQuayController extends Controller
+{
+    public function index(Request $request, LuoiGioService $luoiGio): View
+    {
+        /** @var NguoiDung $user */
+        $user = Auth::user();
+
+        $danhSachCoSo = $user->coSoDuocQuanLy()->where('dang_hoat_dong', true)->get();
+        $coSo = $danhSachCoSo->firstWhere('ma_co_so', (int) $request->input('ma_co_so')) ?? $danhSachCoSo->first();
+        $ngay = $luoiGio->chuanHoaNgay($request->input('ngay'));
+        $luoi = $coSo ? $luoiGio->dungLuoi($coSo, $ngay) : null;
+        $cacNgay = $luoiGio->cacNgayDatDuoc();
+
+        return view('quan-tri.dat-san-quay.index', compact('danhSachCoSo', 'coSo', 'ngay', 'luoi', 'cacNgay'));
+    }
+
+    public function store(DatSanQuayRequest $request, KhachTaiQuayService $khachTaiQuay, DatSanService $datSan): RedirectResponse
+    {
+        $duLieu = $request->validated();
+        $nhanVien = $request->user();
+
+        $khungGios = array_map(function (string $o) use ($duLieu) {
+            [$maSan, $gio] = explode('|', $o);
+            [$h, $p] = array_map('intval', explode(':', $gio));
+            $ketThuc = $h * 60 + $p + LuoiGioService::BUOC_PHUT;
+
+            return new KhungGioDat((int) $maSan, $duLieu['ngay'], $gio, sprintf('%02d:%02d', intdiv($ketThuc, 60), $ketThuc % 60));
+        }, $duLieu['o']);
+
+        try {
+            $khach = $khachTaiQuay->timHoacTao($duLieu['so_dien_thoai'], $duLieu['ho_ten'] ?? '', $nhanVien);
+            $don = $datSan->taoDonGiuCho($khach, $khungGios, $duLieu['ma_khuyen_mai'] ?? null, $nhanVien, $duLieu['kieu_giu_cho'], $duLieu['ghi_chu'] ?? null);
+        } catch (DatSanException $e) {
+            return back()->withInput()->with('loi', $e->getMessage());
+        }
+
+        return redirect()
+            ->route('quan-tri.don-dat-san.show', $don)
+            ->with('thanh_cong', "Đã giữ chỗ cho {$khach->ho_ten} ({$khach->so_dien_thoai}). Thu tiền (cọc tối thiểu 50%) để chốt đơn.");
+    }
+}

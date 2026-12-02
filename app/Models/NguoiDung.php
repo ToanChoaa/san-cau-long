@@ -204,6 +204,27 @@ class NguoiDung extends Authenticatable
         return $this->coQuyenSuaTheoPhamVi($ngay->ma_co_so === null ? null : (int) $ngay->ma_co_so);
     }
 
+    /**
+     * Các cơ sở người này được vận hành (đặt tại quầy, xem đơn, xem lịch khóa):
+     * ADMIN tất cả, OWNER cơ sở mình sở hữu, STAFF cơ sở được gắn, còn lại không có.
+     */
+    public function coSoDuocQuanLy()
+    {
+        $query = CoSoSan::query()->orderBy('ten_co_so');
+
+        if ($this->isAdmin()) {
+            return $query;
+        }
+
+        if ($this->isOwner()) {
+            return $query->where('ma_chu_san', $this->ma_nguoi_dung);
+        }
+
+        return $this->isStaff() && $this->ma_co_so !== null
+            ? $query->where('ma_co_so', $this->ma_co_so)
+            : $query->whereRaw('1 = 0');
+    }
+
     /** Danh sách cơ sở mà người này được tạo dữ liệu riêng cho (ADMIN: tất cả, OWNER: của mình). */
     public function coSoDuocTaoKhuyenMai()
     {

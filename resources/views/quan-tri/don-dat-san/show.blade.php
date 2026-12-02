@@ -127,6 +127,27 @@
         </div>
 
         <div class="space-y-6">
+            @if (in_array($don->trang_thai, ['DA_XAC_NHAN', 'DA_NHAN_SAN'], true))
+                <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-5 space-y-3">
+                    <h3 class="font-semibold text-gray-800">Vận hành tại sân</h3>
+                    @if ($don->trang_thai === 'DA_XAC_NHAN')
+                        <form method="POST" action="{{ route('quan-tri.don-dat-san.nhan-san', $don) }}">
+                            @csrf
+                            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2.5 rounded-lg text-sm cursor-pointer">Khách đã nhận sân</button>
+                        </form>
+                        <p class="text-xs text-gray-500">Chỉ bấm vào đúng ngày chơi.</p>
+                    @else
+                        <form method="POST" action="{{ route('quan-tri.don-dat-san.hoan-thanh', $don) }}">
+                            @csrf
+                            <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-4 py-2.5 rounded-lg text-sm cursor-pointer">Hoàn thành</button>
+                        </form>
+                        @if ($conLai > 0)
+                            <p class="text-xs text-amber-700">Khách còn nợ {{ $tien($conLai) }}: thu đủ trước khi hoàn thành.</p>
+                        @endif
+                    @endif
+                </div>
+            @endif
+
             @if ($coTheThu)
                 <form method="POST" action="{{ route('quan-tri.don-dat-san.xac-nhan-thanh-toan', $don) }}" class="bg-white rounded-xl border border-gray-200 shadow-sm p-5 space-y-3">
                     @csrf

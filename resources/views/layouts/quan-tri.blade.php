@@ -62,6 +62,22 @@
                 <span>Đơn đặt sân</span>
             </a>
 
+            <!-- Mục Đặt sân tại quầy -->
+            <a href="{{ route('quan-tri.dat-san-quay.index') }}" class="flex items-center space-x-3 px-3 py-2.5 rounded-lg {{ request()->routeIs('quan-tri.dat-san-quay.*') ? 'bg-emerald-600 text-white font-medium shadow-sm' : 'text-slate-300 hover:text-white hover:bg-slate-800' }} text-sm transition">
+                <svg class="w-5 h-5 {{ request()->routeIs('quan-tri.dat-san-quay.*') ? 'text-emerald-100' : 'text-slate-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
+                </svg>
+                <span>Đặt sân tại quầy</span>
+            </a>
+
+            <!-- Mục Lịch khóa sân -->
+            <a href="{{ route('quan-tri.lich-khoa-san.index') }}" class="flex items-center space-x-3 px-3 py-2.5 rounded-lg {{ request()->routeIs('quan-tri.lich-khoa-san.*') ? 'bg-emerald-600 text-white font-medium shadow-sm' : 'text-slate-300 hover:text-white hover:bg-slate-800' }} text-sm transition">
+                <svg class="w-5 h-5 {{ request()->routeIs('quan-tri.lich-khoa-san.*') ? 'text-emerald-100' : 'text-slate-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+                </svg>
+                <span>Lịch khóa sân</span>
+            </a>
+
             <!--
                 TODO: MENU CHỨC NĂNG SẼ BỔ SUNG TRONG CÁC GIAI ĐOẠN TIẾP THEO:
                 3. Quản lý Bảng giá (BangGiaSan)

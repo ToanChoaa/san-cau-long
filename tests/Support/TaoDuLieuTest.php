@@ -67,7 +67,7 @@ trait TaoDuLieuTest
         $nguoiDung->forceFill(array_merge([
             'ma_vai_tro' => VaiTro::where('ma_code', $maVaiTro)->value('ma_vai_tro'),
             'ho_ten' => "Test {$maVaiTro} {$n}",
-            'so_dien_thoai' => '09'.str_pad(substr($n, 0, 8), 8, '0'),
+            'so_dien_thoai' => sprintf('09%02d%06d', $this->demDuLieu % 100, random_int(0, 999999)), // số thật: 10 chữ số
             'email' => strtolower($maVaiTro)."{$n}@test.local",
             'mat_khau_hash' => 'MatKhauTest123',
             'trang_thai' => 'ACTIVE',

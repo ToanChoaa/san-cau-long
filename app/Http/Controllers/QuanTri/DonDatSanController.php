@@ -12,6 +12,7 @@ use App\Models\DonDatSan;
 use App\Models\NguoiDung;
 use App\Services\DatSan\HoanTienService;
 use App\Services\DatSan\HuyDonService;
+use App\Services\DatSan\TrangThaiDonService;
 use App\Services\DatSan\XacNhanThanhToanService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -146,6 +147,34 @@ class DonDatSanController extends Controller
         return redirect()
             ->route('quan-tri.don-dat-san.show', $don)
             ->with('thanh_cong', 'Đã ghi nhận hoàn '.number_format((float) $duLieu['so_tien'], 0, ',', '.').' đ cho khách.');
+    }
+
+    /** Khách đến sân: DA_XAC_NHAN -> DA_NHAN_SAN. */
+    public function nhanSan(Request $request, DonDatSan $don, TrangThaiDonService $service): RedirectResponse
+    {
+        $this->kiemTraQuyen($don);
+
+        try {
+            $service->nhanSan($don, $request->user());
+        } catch (DatSanException $e) {
+            return back()->with('loi', $e->getMessage());
+        }
+
+        return redirect()->route('quan-tri.don-dat-san.show', $don)->with('thanh_cong', 'Khách đã nhận sân.');
+    }
+
+    /** Kết thúc giờ chơi: DA_NHAN_SAN -> HOAN_THANH (phải thu đủ tiền trước). */
+    public function hoanThanh(Request $request, DonDatSan $don, TrangThaiDonService $service): RedirectResponse
+    {
+        $this->kiemTraQuyen($don);
+
+        try {
+            $service->hoanThanh($don, $request->user());
+        } catch (DatSanException $e) {
+            return back()->with('loi', $e->getMessage());
+        }
+
+        return redirect()->route('quan-tri.don-dat-san.show', $don)->with('thanh_cong', 'Đơn đã hoàn thành.');
     }
 
     /** Đơn thuộc các cơ sở người dùng được quản lý. */

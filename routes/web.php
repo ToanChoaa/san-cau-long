@@ -4,7 +4,9 @@ use App\Http\Controllers\Auth\DangKyController;
 use App\Http\Controllers\Auth\DangNhapController;
 use App\Http\Controllers\KhachHang\DatSanController as KhachDatSanController;
 use App\Http\Controllers\KhachHang\DonCuaToiController;
+use App\Http\Controllers\QuanTri\DatSanQuayController;
 use App\Http\Controllers\QuanTri\DonDatSanController;
+use App\Http\Controllers\QuanTri\LichKhoaSanController;
 use Illuminate\Support\Facades\Route;
 
 // Trang chủ
@@ -146,6 +148,23 @@ Route::middleware(['auth'])->prefix('quan-tri')->name('quan-tri.')->group(functi
         Route::post('/{don}/huy', [DonDatSanController::class, 'huy'])->whereNumber('don')->name('huy');
         Route::post('/{don}/hoan-tien', [DonDatSanController::class, 'hoanTien'])->whereNumber('don')->name('hoan-tien');
         Route::post('/{don}/ghi-nhan-tien-sau-huy', [DonDatSanController::class, 'ghiNhanTienSauHuy'])->whereNumber('don')->name('ghi-nhan-tien-sau-huy');
+        Route::post('/{don}/nhan-san', [DonDatSanController::class, 'nhanSan'])->whereNumber('don')->name('nhan-san');
+        Route::post('/{don}/hoan-thanh', [DonDatSanController::class, 'hoanThanh'])->whereNumber('don')->name('hoan-thanh');
+    });
+
+    // Đặt sân tại quầy (ADMIN, OWNER, STAFF - giới hạn cơ sở được quản lý)
+    Route::prefix('dat-san-quay')->name('dat-san-quay.')->middleware('vai_tro:ADMIN,OWNER,STAFF')->group(function () {
+        Route::get('/', [DatSanQuayController::class, 'index'])->name('index');
+        Route::post('/', [DatSanQuayController::class, 'store'])->name('store');
+    });
+
+    // Lịch khóa sân: STAFF xem, ADMIN / OWNER tạo và mở khóa
+    Route::prefix('lich-khoa-san')->name('lich-khoa-san.')->group(function () {
+        Route::get('/', [LichKhoaSanController::class, 'index'])->middleware('vai_tro:ADMIN,OWNER,STAFF')->name('index');
+        Route::middleware('vai_tro:ADMIN,OWNER')->group(function () {
+            Route::post('/', [LichKhoaSanController::class, 'store'])->name('store');
+            Route::delete('/{lichKhoa}', [LichKhoaSanController::class, 'destroy'])->whereNumber('lichKhoa')->name('destroy');
+        });
     });
 });
 
