@@ -3,7 +3,9 @@
 namespace App\Services\DatSan;
 
 use App\Exceptions\DatSan\KhuyenMaiKhongHopLeException;
+use App\Models\DonDatSan;
 use App\Models\KhuyenMai;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Áp mã khuyến mãi cho một đơn đặt sân.
@@ -13,6 +15,34 @@ use App\Models\KhuyenMai;
  */
 class KhuyenMaiService
 {
+    /** Đơn ở các trạng thái này KHÔNG còn chiếm lượt dùng khuyến mãi. */
+    public const TRANG_THAI_TRA_LUOT = ['DA_HUY', 'HET_HAN'];
+
+    /**
+     * Tính lại so_luong_da_dung = số đơn đang dùng mã mà chưa bị hủy / hết hạn.
+     * Dùng sau khi hủy đơn hoặc sau khi cron chuyển đơn sang HET_HAN, để trả lượt cho mã.
+     * Tự mở transaction và khóa dòng khuyen_mai (cùng khóa mà luồng đặt sân dùng).
+     */
+    public function dongBoLuotDung(int $maKhuyenMai): void
+    {
+        DB::transaction(function () use ($maKhuyenMai) {
+            $khuyenMai = KhuyenMai::query()->whereKey($maKhuyenMai)->lockForUpdate()->first();
+
+            if (! $khuyenMai) {
+                return;
+            }
+
+            $dangDung = DonDatSan::query()
+                ->where('ma_khuyen_mai', $maKhuyenMai)
+                ->whereNotIn('trang_thai', self::TRANG_THAI_TRA_LUOT)
+                ->count();
+
+            if ($khuyenMai->so_luong_da_dung !== $dangDung) {
+                $khuyenMai->forceFill(['so_luong_da_dung' => $dangDung])->save();
+            }
+        });
+    }
+
     /**
      * Tìm mã dùng được cho cơ sở của đơn, kiểm tra điều kiện, giữ 1 lượt dùng.
      *

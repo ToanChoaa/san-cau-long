@@ -12,11 +12,47 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Helper tạo dữ liệu nhỏ cho test.
- * Dùng cùng trait DatabaseTransactions nên mọi thứ tự rollback sau mỗi test.
+ * Thường dùng cùng trait DatabaseTransactions nên mọi thứ tự rollback sau mỗi test.
+ *
+ * Test nào gọi procedure tự COMMIT (sp_huy_don_dat_san, sp_giai_phong_giu_cho_het_han) hoặc
+ * chạy nhiều tiến trình thì không dùng được DatabaseTransactions: gọi donDepDuLieuDaTao()
+ * trong tearDown để xóa mọi thứ helper đã tạo.
  */
 trait TaoDuLieuTest
 {
     private int $demDuLieu = 0;
+
+    /** @var array<string, array<int, int>> tên bảng => các khóa chính đã tạo */
+    private array $daTao = [];
+
+    private function ghiNho(string $bang, int $ma): void
+    {
+        $this->daTao[$bang][] = $ma;
+    }
+
+    /** Xóa mọi dữ liệu helper đã tạo, theo thứ tự an toàn với khóa ngoại. */
+    protected function donDepDuLieuDaTao(): void
+    {
+        $nguoiDungs = $this->daTao['nguoi_dung'] ?? [];
+        $coSos = $this->daTao['co_so_san'] ?? [];
+        $sans = $this->daTao['san'] ?? [];
+
+        $donIds = DB::table('don_dat_san')->whereIn('ma_khach_hang', $nguoiDungs)
+            ->orWhereIn('ma_don_dat', DB::table('chi_tiet_dat_san')->whereIn('ma_san', $sans)->select('ma_don_dat'))
+            ->pluck('ma_don_dat');
+        DB::table('don_dat_san')->whereIn('ma_don_dat', $donIds)->delete(); // xóa lây chi tiết, chi tiết giá, thanh toán
+        DB::table('dang_ky_thanh_vien')->whereIn('ma_khach_hang', $nguoiDungs)->delete();
+        DB::table('khuyen_mai')->whereIn('ma_khuyen_mai', $this->daTao['khuyen_mai'] ?? [])->delete();
+        DB::table('ngay_dac_biet')->whereIn('ma_ngay_dac_biet', $this->daTao['ngay_dac_biet'] ?? [])->delete();
+        DB::table('bang_gia_san')->whereIn('ma_san', $sans)->delete();
+        DB::table('san')->whereIn('ma_san', $sans)->delete(); // xóa lây lich_san_ngay, lich_khoa_san
+        DB::table('nguoi_dung')->whereIn('ma_nguoi_dung', $nguoiDungs)->update(['ma_co_so' => null]);
+        DB::table('co_so_san')->whereIn('ma_co_so', $coSos)->delete();
+        DB::table('ho_so_khach_hang')->whereIn('ma_nguoi_dung', $nguoiDungs)->delete();
+        DB::table('nguoi_dung')->whereIn('ma_nguoi_dung', $nguoiDungs)->delete();
+
+        $this->daTao = [];
+    }
 
     protected function duyNhat(): string
     {
@@ -36,6 +72,7 @@ trait TaoDuLieuTest
             'mat_khau_hash' => 'MatKhauTest123',
             'trang_thai' => 'ACTIVE',
         ], $them))->save();
+        $this->ghiNho('nguoi_dung', $nguoiDung->ma_nguoi_dung);
 
         return $nguoiDung;
     }
@@ -44,7 +81,7 @@ trait TaoDuLieuTest
     {
         $n = $this->duyNhat();
 
-        return CoSoSan::create(array_merge([
+        return tap(CoSoSan::create(array_merge([
             'ma_chu_san' => $chuSan->ma_nguoi_dung,
             'ma_co_so_code' => "CS-T{$n}",
             'ten_co_so' => "Cơ sở test {$n}",
@@ -53,21 +90,21 @@ trait TaoDuLieuTest
             'gio_mo_cua' => '05:00:00',
             'gio_dong_cua' => '22:00:00',
             'dang_hoat_dong' => true,
-        ], $them));
+        ], $them)), fn (CoSoSan $c) => $this->ghiNho('co_so_san', $c->ma_co_so));
     }
 
     protected function taoSan(CoSoSan $coSo, array $them = []): San
     {
         $soSan = ((int) $coSo->sans()->max('so_san')) + 1;
 
-        return San::create(array_merge([
+        return tap(San::create(array_merge([
             'ma_co_so' => $coSo->ma_co_so,
             'ma_san_code' => "S{$soSan}-".$this->duyNhat(),
             'ten_san' => "Sân {$soSan}",
             'so_san' => $soSan,
             'loai_san' => 'TRONG_NHA',
             'trang_thai' => 'HOAT_DONG',
-        ], $them));
+        ], $them)), fn (San $san) => $this->ghiNho('san', $san->ma_san));
     }
 
     /**
@@ -98,7 +135,7 @@ trait TaoDuLieuTest
     /** Tạo khuyến mãi; $coSo = null nghĩa là khuyến mãi toàn hệ thống. */
     protected function taoKhuyenMai(?CoSoSan $coSo = null, array $them = []): KhuyenMai
     {
-        return KhuyenMai::create(array_merge([
+        return tap(KhuyenMai::create(array_merge([
             'ma_code' => 'KM'.strtoupper($this->duyNhat()),
             'ma_co_so' => $coSo?->ma_co_so,
             'ten_khuyen_mai' => 'Khuyến mãi test',
@@ -110,20 +147,20 @@ trait TaoDuLieuTest
             'tu_luc' => now()->subDay(),
             'den_luc' => now()->addMonth(),
             'dang_hoat_dong' => true,
-        ], $them));
+        ], $them)), fn (KhuyenMai $km) => $this->ghiNho('khuyen_mai', $km->ma_khuyen_mai));
     }
 
     /** Tạo ngày đặc biệt; $coSo = null nghĩa là ngày chung cho mọi cơ sở. */
     protected function taoNgayDacBiet(?CoSoSan $coSo = null, ?string $ngay = null, array $them = []): NgayDacBiet
     {
-        return NgayDacBiet::create(array_merge([
+        return tap(NgayDacBiet::create(array_merge([
             'ma_co_so' => $coSo?->ma_co_so,
             'ngay' => $ngay ?? now()->addDays(1000 + (++$this->demDuLieu))->toDateString(), // bộ đếm: mỗi lần gọi một ngày khác, không ngẫu nhiên
             'ten_ngay' => 'Ngày test',
             'loai_ngay' => 'NGAY_LE',
             'ap_dung_gia_ngay_le' => true,
             'dang_hoat_dong' => true,
-        ], $them));
+        ], $them)), fn (NgayDacBiet $n) => $this->ghiNho('ngay_dac_biet', $n->ma_ngay_dac_biet));
     }
 
     /**

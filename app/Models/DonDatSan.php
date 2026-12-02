@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -13,12 +14,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class DonDatSan extends Model
 {
     protected $table = 'don_dat_san';
+
     protected $primaryKey = 'ma_don_dat';
+
     public $incrementing = true;
+
     protected $keyType = 'int';
 
     public $timestamps = true;
+
     const CREATED_AT = 'ngay_tao';
+
     const UPDATED_AT = 'ngay_cap_nhat';
 
     protected $fillable = [
@@ -71,5 +77,47 @@ class DonDatSan extends Model
     public function thanhToans(): HasMany
     {
         return $this->hasMany(ThanhToan::class, 'ma_don_dat', 'ma_don_dat');
+    }
+
+    public function getRouteKeyName(): string
+    {
+        return 'ma_don_dat';
+    }
+
+    /**
+     * Tổng tiền ĐÃ THỰC NHẬN cho đơn (cọc + các lần trả sau), chỉ tính thanh toán DA_THANH_TOAN.
+     * Tiền cọc vẫn nằm ở đây kể cả khi đơn bị hủy sau đó.
+     */
+    public function soTienDaTra(): float
+    {
+        return round((float) $this->thanhToans()->where('trang_thai', 'DA_THANH_TOAN')->sum('so_tien'), 2);
+    }
+
+    /** Số tiền còn phải thu (không âm). */
+    public function soTienConLai(): float
+    {
+        return round(max((float) $this->tong_thanh_toan - $this->soTienDaTra(), 0), 2);
+    }
+
+    /** Cơ sở của đơn (một đơn chỉ gồm sân của 1 cơ sở - DatSanService đảm bảo). */
+    public function coSo(): ?CoSoSan
+    {
+        return $this->chiTietDatSans()->with('san.coSo')->first()?->san?->coSo;
+    }
+
+    /** Thời điểm bắt đầu chơi sớm nhất trong đơn. */
+    public function gioBatDauSomNhat(): ?Carbon
+    {
+        $chiTiet = $this->chiTietDatSans()->orderBy('ngay_choi')->orderBy('gio_bat_dau')->first();
+
+        return $chiTiet ? Carbon::parse($chiTiet->ngay_choi->toDateString().' '.$chiTiet->gio_bat_dau) : null;
+    }
+
+    /** Đơn GIU_CHO đã quá hạn giữ chỗ (kể cả khi cron chưa kịp chuyển sang HET_HAN). */
+    public function daQuaHanGiuCho(): bool
+    {
+        return $this->trang_thai === 'GIU_CHO'
+            && $this->thoi_gian_het_han_giu_cho !== null
+            && $this->thoi_gian_het_han_giu_cho->lte(now());
     }
 }

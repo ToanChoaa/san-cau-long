@@ -1,0 +1,81 @@
+<?php
+
+namespace App\Services\DatSan;
+
+use App\Exceptions\DatSan\HuyDonKhongHopLeException;
+use App\Models\DonDatSan;
+use App\Models\NguoiDung;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Hủy đơn đặt sân bằng stored procedure sp_huy_don_dat_san.
+ *
+ * QUAN TRỌNG (bẫy #1): procedure tự START TRANSACTION / COMMIT nên KHÔNG được gọi bên trong
+ * DB::transaction (sẽ commit ngầm transaction ngoài). Ở đây gọi đứng riêng.
+ *
+ * - Không đụng tới thanh_toan: tiền cọc / tiền đã trả vẫn được lưu nguyên sau khi hủy.
+ * - Sau khi hủy, trả lại lượt khuyến mãi (procedure không làm việc này).
+ */
+class HuyDonService
+{
+    /** Khách tự hủy được đến trước giờ chơi bao nhiêu phút (đã chốt). */
+    public const SO_PHUT_TOI_THIEU_TRUOC_GIO_CHOI = 15;
+
+    public function __construct(private KhuyenMaiService $khuyenMaiService) {}
+
+    /**
+     * @throws HuyDonKhongHopLeException
+     */
+    public function huy(DonDatSan $don, NguoiDung $nguoiHuy, string $lyDo): DonDatSan
+    {
+        $lyDo = trim($lyDo);
+        if ($lyDo === '') {
+            throw new HuyDonKhongHopLeException('Vui lòng nhập lý do hủy.');
+        }
+
+        $this->kiemTraQuyenHuy($don, $nguoiHuy);
+
+        try {
+            DB::statement('CALL sp_huy_don_dat_san(?, ?)', [$don->ma_don_dat, mb_substr($lyDo, 0, 1000)]);
+        } catch (QueryException $e) {
+            if ((int) ($e->errorInfo[1] ?? 0) === 1644) {
+                throw new HuyDonKhongHopLeException("Đơn {$don->ma_don_code} không thể hủy ở trạng thái hiện tại.", 0, $e);
+            }
+
+            throw $e;
+        }
+
+        if ($don->ma_khuyen_mai !== null) {
+            $this->khuyenMaiService->dongBoLuotDung((int) $don->ma_khuyen_mai);
+        }
+
+        return $don->fresh();
+    }
+
+    private function kiemTraQuyenHuy(DonDatSan $don, NguoiDung $nguoiHuy): void
+    {
+        if ($nguoiHuy->isQuanTri()) {
+            $coSo = $don->coSo();
+            if (! $coSo || ! $nguoiHuy->coQuyenTrenCoSo($coSo)) {
+                throw new HuyDonKhongHopLeException('Bạn không có quyền hủy đơn của cơ sở này.');
+            }
+
+            return;
+        }
+
+        // Khách hàng tự hủy
+        if ((int) $don->ma_khach_hang !== (int) $nguoiHuy->ma_nguoi_dung) {
+            throw new HuyDonKhongHopLeException('Bạn chỉ được hủy đơn của chính mình.');
+        }
+
+        if (! in_array($don->trang_thai, ['GIU_CHO', 'DA_XAC_NHAN'], true)) {
+            throw new HuyDonKhongHopLeException('Đơn này không còn hủy được. Vui lòng liên hệ sân.');
+        }
+
+        $batDau = $don->gioBatDauSomNhat();
+        if ($batDau && now()->gt($batDau->copy()->subMinutes(self::SO_PHUT_TOI_THIEU_TRUOC_GIO_CHOI))) {
+            throw new HuyDonKhongHopLeException('Chỉ được tự hủy trước giờ chơi ít nhất '.self::SO_PHUT_TOI_THIEU_TRUOC_GIO_CHOI.' phút. Vui lòng liên hệ sân.');
+        }
+    }
+}
