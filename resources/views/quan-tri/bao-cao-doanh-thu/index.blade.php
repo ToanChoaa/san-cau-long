@@ -46,10 +46,14 @@
     </form>
 
     {{-- Các chỉ số chính --}}
-    <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
+    <div class="grid grid-cols-2 lg:grid-cols-6 gap-4">
         <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4 col-span-2 lg:col-span-1">
-            <div class="text-xs font-semibold text-gray-500 uppercase">Doanh thu</div>
+            <div class="text-xs font-semibold text-gray-500 uppercase">Doanh thu đặt sân</div>
             <div class="text-2xl font-bold text-gray-900 mt-1" data-chi-so="doanh-thu">{{ $tien($baoCao['tongDaThu']) }}</div>
+        </div>
+        <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
+            <div class="text-xs font-semibold text-gray-500 uppercase">Phí thành viên</div>
+            <div class="text-lg font-semibold text-gray-900 mt-1" data-chi-so="phi-thanh-vien">{{ $tien($baoCao['phiThanhVien']) }}</div>
         </div>
         <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
             <div class="text-xs font-semibold text-gray-500 uppercase">Tiền mặt</div>

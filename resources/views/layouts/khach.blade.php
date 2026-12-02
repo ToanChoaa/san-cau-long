@@ -27,6 +27,9 @@
                         <a href="{{ route('dat-san.index') }}" class="{{ request()->routeIs('dat-san.*') ? 'text-emerald-700' : 'text-gray-600' }} hover:text-emerald-600 font-medium px-3 py-2 rounded-md text-sm transition">
                             Đặt sân
                         </a>
+                        <a href="{{ route('thanh-vien.index') }}" class="{{ request()->routeIs('thanh-vien.*') ? 'text-emerald-700' : 'text-gray-600' }} hover:text-emerald-600 font-medium px-3 py-2 rounded-md text-sm transition">
+                            Thành viên
+                        </a>
                         @auth
                             @if (Auth::user()->isCustomer())
                                 <a href="{{ route('don-cua-toi.index') }}" class="{{ request()->routeIs('don-cua-toi.*') ? 'text-emerald-700' : 'text-gray-600' }} hover:text-emerald-600 font-medium px-3 py-2 rounded-md text-sm transition">

@@ -11,7 +11,6 @@ use App\Exceptions\DatSan\SanDaBiDatException;
 use App\Exceptions\DatSan\SanKhongSanSangException;
 use App\Models\ChiTietDatSan;
 use App\Models\CoSoSan;
-use App\Models\DangKyThanhVien;
 use App\Models\DonDatSan;
 use App\Models\NguoiDung;
 use App\Models\San;
@@ -75,7 +74,7 @@ class DatSanService
             throw new KhongCoQuyenDatSanException('Bạn không có quyền đặt sân cho cơ sở này.');
         }
 
-        $loaiKhach = $this->xacDinhLoaiKhach($khachHang, $doanDat);
+        $loaiKhach = $this->xacDinhLoaiKhach($khachHang, $doanDat, $coSo);
         $hanGiuCho = $kieuGiuCho === self::GIU_CHO_DEN_GIO_CHOI
             ? $this->gioBatDauSomNhat($doanDat)
             : now()->addMinutes(self::SO_PHUT_GIU_CHO);
@@ -296,19 +295,23 @@ class DatSanService
     }
 
     /**
-     * THANH_VIEN nếu khách có gói thành viên đang HOAT_DONG phủ mọi ngày chơi của đơn,
-     * ngược lại VANG_LAI. (CO_DINH dành cho lịch cố định - Giai đoạn 4.)
+     * THANH_VIEN khi (đã chốt 2026-12-02):
+     *   - khách có gói thành viên HOAT_DONG của ĐÚNG cơ sở này, phủ mọi ngày chơi của đơn, và
+     *   - giờ chơi sớm nhất cách hiện tại ít nhất so_gio_dat_truoc_toi_thieu giờ (mặc định 8).
+     * Không thỏa thì tính giá VANG_LAI (không báo lỗi). CO_DINH dành cho lịch cố định.
      */
-    private function xacDinhLoaiKhach(NguoiDung $khachHang, Collection $doanDat): string
+    private function xacDinhLoaiKhach(NguoiDung $khachHang, Collection $doanDat, CoSoSan $coSo): string
     {
-        $laThanhVien = DangKyThanhVien::query()
-            ->where('ma_khach_hang', $khachHang->ma_nguoi_dung)
-            ->where('trang_thai', 'HOAT_DONG')
-            ->whereDate('tu_ngay', '<=', $doanDat->min('ngay'))
-            ->whereDate('den_ngay', '>=', $doanDat->max('ngay'))
-            ->exists();
+        $dangKy = app(ThanhVienService::class)->goiHieuLuc($khachHang, $coSo->ma_co_so, $doanDat->min('ngay'), $doanDat->max('ngay'));
 
-        return $laThanhVien ? 'THANH_VIEN' : 'VANG_LAI';
+        if (! $dangKy) {
+            return 'VANG_LAI';
+        }
+
+        $soGio = (int) $dangKy->goiThanhVien->so_gio_dat_truoc_toi_thieu;
+        $duSom = $this->gioBatDauSomNhat($doanDat)->gte(now()->addHours($soGio));
+
+        return $duSom ? 'THANH_VIEN' : 'VANG_LAI';
     }
 
     private function gioBatDauSomNhat(Collection $doanDat): Carbon

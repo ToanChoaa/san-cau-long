@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\DatSan\KhuyenMaiService;
+use App\Services\DatSan\ThanhVienService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -20,7 +21,7 @@ class GiaiPhongGiuChoCommand extends Command
 
     protected $description = 'Chuyển các đơn giữ chỗ quá hạn sang HET_HAN và trả lại lượt khuyến mãi';
 
-    public function handle(KhuyenMaiService $khuyenMaiService): int
+    public function handle(KhuyenMaiService $khuyenMaiService, ThanhVienService $thanhVienService): int
     {
         // Ghi nhận các đơn sắp bị hết hạn (để biết mã khuyến mãi nào cần trả lượt).
         $maKhuyenMais = DB::table('don_dat_san')
@@ -41,7 +42,10 @@ class GiaiPhongGiuChoCommand extends Command
             $khuyenMaiService->dongBoLuotDung((int) $maKhuyenMai);
         }
 
-        $this->info("Đã giải phóng khoảng {$soDon} đơn giữ chỗ quá hạn.");
+        // Gói thành viên quá hạn => HET_HAN (giá thành viên vốn đã chỉ áp trong tu_ngay..den_ngay)
+        $soGoi = $thanhVienService->chuyenHetHan();
+
+        $this->info("Đã giải phóng khoảng {$soDon} đơn giữ chỗ quá hạn, {$soGoi} gói thành viên hết hạn.");
 
         return self::SUCCESS;
     }

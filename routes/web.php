@@ -4,9 +4,12 @@ use App\Http\Controllers\Auth\DangKyController;
 use App\Http\Controllers\Auth\DangNhapController;
 use App\Http\Controllers\KhachHang\DatSanController as KhachDatSanController;
 use App\Http\Controllers\KhachHang\DonCuaToiController;
+use App\Http\Controllers\KhachHang\ThanhVienController;
 use App\Http\Controllers\QuanTri\BaoCaoDoanhThuController;
+use App\Http\Controllers\QuanTri\DangKyThanhVienController;
 use App\Http\Controllers\QuanTri\DatSanQuayController;
 use App\Http\Controllers\QuanTri\DonDatSanController;
+use App\Http\Controllers\QuanTri\GoiThanhVienController;
 use App\Http\Controllers\QuanTri\LichKhoaSanController;
 use App\Http\Controllers\QuanTri\XacNhanTaiKhoanController;
 use App\Http\Controllers\TaiKhoanController;
@@ -166,6 +169,25 @@ Route::middleware(['auth'])->prefix('quan-tri')->name('quan-tri.')->group(functi
         Route::post('/', [DatSanQuayController::class, 'store'])->name('store');
     });
 
+    // Gói thành viên theo cơ sở: STAFF xem, ADMIN / OWNER tạo và sửa
+    Route::prefix('goi-thanh-vien')->name('goi-thanh-vien.')->group(function () {
+        Route::get('/', [GoiThanhVienController::class, 'index'])->middleware('vai_tro:ADMIN,OWNER,STAFF')->name('index');
+        Route::middleware('vai_tro:ADMIN,OWNER')->group(function () {
+            Route::post('/', [GoiThanhVienController::class, 'store'])->name('store');
+            Route::get('/{goiThanhVien}/chinh-sua', [GoiThanhVienController::class, 'edit'])->whereNumber('goiThanhVien')->name('edit');
+            Route::put('/{goiThanhVien}', [GoiThanhVienController::class, 'update'])->whereNumber('goiThanhVien')->name('update');
+            Route::post('/{goiThanhVien}/doi-trang-thai', [GoiThanhVienController::class, 'doiTrangThai'])->whereNumber('goiThanhVien')->name('doi-trang-thai');
+        });
+    });
+
+    // Đăng ký thành viên: đăng ký hộ tại quầy, xác nhận thu phí, hủy (ADMIN, OWNER, STAFF)
+    Route::prefix('dang-ky-thanh-vien')->name('dang-ky-thanh-vien.')->middleware('vai_tro:ADMIN,OWNER,STAFF')->group(function () {
+        Route::get('/', [DangKyThanhVienController::class, 'index'])->name('index');
+        Route::post('/', [DangKyThanhVienController::class, 'store'])->name('store');
+        Route::post('/{dangKy}/xac-nhan', [DangKyThanhVienController::class, 'xacNhan'])->whereNumber('dangKy')->name('xac-nhan');
+        Route::post('/{dangKy}/huy', [DangKyThanhVienController::class, 'huy'])->whereNumber('dangKy')->name('huy');
+    });
+
     // Xác nhận tài khoản khách thay OTP (ADMIN, OWNER, STAFF)
     Route::prefix('xac-nhan-tai-khoan')->name('xac-nhan-tai-khoan.')->middleware('vai_tro:ADMIN,OWNER,STAFF')->group(function () {
         Route::get('/', [XacNhanTaiKhoanController::class, 'index'])->name('index');
@@ -194,6 +216,13 @@ Route::middleware('auth')->prefix('tai-khoan')->name('tai-khoan.')->group(functi
     Route::get('/', [TaiKhoanController::class, 'show'])->name('show');
     Route::put('/thong-tin', [TaiKhoanController::class, 'capNhatThongTin'])->name('thong-tin');
     Route::put('/mat-khau', [TaiKhoanController::class, 'doiMatKhau'])->middleware('throttle:5,1')->name('mat-khau');
+});
+
+// Gói thành viên cho khách: ai cũng xem được, khách hàng đăng nhập mới đăng ký / hủy
+Route::get('/thanh-vien', [ThanhVienController::class, 'index'])->name('thanh-vien.index');
+Route::middleware(['auth', 'vai_tro:CUSTOMER'])->prefix('thanh-vien')->name('thanh-vien.')->group(function () {
+    Route::post('/', [ThanhVienController::class, 'store'])->middleware('throttle:10,1')->name('store');
+    Route::post('/{dangKy}/huy', [ThanhVienController::class, 'huy'])->whereNumber('dangKy')->name('huy');
 });
 
 // Đơn của tôi (khách hàng)

@@ -399,12 +399,16 @@ CREATE TABLE lich_khoa_san (
 CREATE TABLE goi_thanh_vien (
     ma_goi BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
 
-    ma_code VARCHAR(30) NOT NULL UNIQUE,
+    -- Mỗi cơ sở có gói riêng; giá thành viên chỉ áp ở đúng cơ sở này.
+    ma_co_so BIGINT UNSIGNED NOT NULL,
+
+    ma_code VARCHAR(30) NOT NULL,
     ten_goi VARCHAR(150) NOT NULL,
 
     phi_hang_thang DECIMAL(12,2) NOT NULL,
 
-    so_ngay_dat_truoc_toi_thieu INT UNSIGNED NOT NULL DEFAULT 1,
+    -- Chỉ được giá THANH_VIEN khi đặt trước giờ chơi ít nhất N giờ (đã chốt: 8).
+    so_gio_dat_truoc_toi_thieu INT UNSIGNED NOT NULL DEFAULT 8,
     cho_phep_dat_co_dinh BOOLEAN NOT NULL DEFAULT TRUE,
 
     mo_ta VARCHAR(1000) NULL,
@@ -413,7 +417,13 @@ CREATE TABLE goi_thanh_vien (
     ngay_tao DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT ck_goi_phi
-        CHECK (phi_hang_thang >= 0)
+        CHECK (phi_hang_thang >= 0),
+
+    CONSTRAINT uq_goi_thanh_vien_co_so_code UNIQUE (ma_co_so, ma_code),
+
+    CONSTRAINT fk_goi_thanh_vien_co_so
+        FOREIGN KEY (ma_co_so)
+        REFERENCES co_so_san(ma_co_so)
 ) ENGINE=InnoDB;
 
 -- =====================================================================
@@ -1341,22 +1351,7 @@ INSERT INTO vai_tro (ma_code, ten_vai_tro, mo_ta) VALUES
 ('STAFF',    'Nhân viên',     'Nhân viên tại sân'),
 ('CUSTOMER', 'Khách hàng',    'Khách đặt sân');
 
-INSERT INTO goi_thanh_vien (
-    ma_code,
-    ten_goi,
-    phi_hang_thang,
-    so_ngay_dat_truoc_toi_thieu,
-    cho_phep_dat_co_dinh,
-    mo_ta
-)
-VALUES (
-    'MEMBER_MONTHLY',
-    'Thành viên tháng',
-    500000,
-    1,
-    TRUE,
-    'Khách đóng phí thành viên theo tháng, được áp dụng bảng giá THANH_VIEN và phải đặt sân trước ít nhất 1 ngày.'
-);
+-- Gói thành viên mẫu được tạo theo cơ sở trong SampleDataSeeder (gói phải thuộc một cơ sở).
 
 -- Ví dụ ngày lễ.
 INSERT INTO ngay_dac_biet (

@@ -12,13 +12,29 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class DangKyThanhVien extends Model
 {
     protected $table = 'dang_ky_thanh_vien';
+
     protected $primaryKey = 'ma_dang_ky';
+
     public $incrementing = true;
+
     protected $keyType = 'int';
 
     public $timestamps = true;
+
     const CREATED_AT = 'ngay_tao';
+
     const UPDATED_AT = 'ngay_cap_nhat';
+
+    public function getRouteKeyName(): string
+    {
+        return 'ma_dang_ky';
+    }
+
+    /** Số tháng của đăng ký, suy từ tu_ngay / den_ngay (den_ngay = tu_ngay + N tháng - 1 ngày). */
+    public function soThang(): int
+    {
+        return max(1, (int) round($this->tu_ngay->diffInMonths($this->den_ngay->copy()->addDay())));
+    }
 
     protected $fillable = [
         'ma_khach_hang',

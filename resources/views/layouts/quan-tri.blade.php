@@ -80,6 +80,14 @@
                 </a>
             @endif
 
+            <!-- Mục Gói / đăng ký thành viên -->
+            <a href="{{ route('quan-tri.dang-ky-thanh-vien.index') }}" class="flex items-center space-x-3 px-3 py-2.5 rounded-lg {{ request()->routeIs(['quan-tri.dang-ky-thanh-vien.*', 'quan-tri.goi-thanh-vien.*']) ? 'bg-emerald-600 text-white font-medium shadow-sm' : 'text-slate-300 hover:text-white hover:bg-slate-800' }} text-sm transition">
+                <svg class="w-5 h-5 {{ request()->routeIs(['quan-tri.dang-ky-thanh-vien.*', 'quan-tri.goi-thanh-vien.*']) ? 'text-emerald-100' : 'text-slate-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"></path>
+                </svg>
+                <span>Thành viên</span>
+            </a>
+
             <!-- Mục Xác nhận tài khoản khách -->
             <a href="{{ route('quan-tri.xac-nhan-tai-khoan.index') }}" class="flex items-center space-x-3 px-3 py-2.5 rounded-lg {{ request()->routeIs('quan-tri.xac-nhan-tai-khoan.*') ? 'bg-emerald-600 text-white font-medium shadow-sm' : 'text-slate-300 hover:text-white hover:bg-slate-800' }} text-sm transition">
                 <svg class="w-5 h-5 {{ request()->routeIs('quan-tri.xac-nhan-tai-khoan.*') ? 'text-emerald-100' : 'text-slate-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
