@@ -236,14 +236,19 @@ class VanHanhTaiSanTest extends TestCase
         $this->assertSame('18:00:00', $don->chiTietDatSans->first()->gio_bat_dau);
         $this->assertSame('19:00:00', $don->chiTietDatSans->first()->gio_ket_thuc);
 
-        // Khách đăng ký sau bằng đúng số điện thoại => dùng lại tài khoản, thấy đơn cũ
+        // Khách đăng ký sau bằng đúng số điện thoại => CHỜ nhân viên xác nhận, chưa đăng nhập được
         $this->post(route('dang-xuat'));
         $this->post(route('dang-ky.xu-ly'), [
             'ho_ten' => 'Khách Gọi Điện', 'so_dien_thoai' => '0977123456', 'email' => 'goidien@test.local',
             'mat_khau' => 'MatKhau123', 'mat_khau_confirmation' => 'MatKhau123',
-        ])->assertRedirect(route('trang-chu'));
+        ])->assertRedirect(route('dang-nhap'));
+        $this->assertGuest();
+        $this->assertSame('CHUA_KICH_HOAT', $khach->fresh()->trang_thai);
+
+        // Nhân viên gọi xác nhận => kích hoạt, khách đăng nhập thấy đơn cũ
+        $this->actingAs($this->staff)->post(route('quan-tri.xac-nhan-tai-khoan.xac-nhan', $khach))->assertSessionHas('thanh_cong');
         $this->assertSame('ACTIVE', $khach->fresh()->trang_thai);
-        $this->get(route('don-cua-toi.index'))->assertOk()->assertSee($don->ma_don_code);
+        $this->actingAs($khach->fresh())->get(route('don-cua-toi.index'))->assertOk()->assertSee($don->ma_don_code);
     }
 
     public function test_dat_tai_quay_dung_lai_khach_cu_va_giu_15_phut(): void

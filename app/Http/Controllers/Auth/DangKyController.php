@@ -63,7 +63,9 @@ class DangKyController extends Controller
                     ->lockForUpdate()
                     ->first();
 
-                // TRƯỜNG HỢP A: Đã có bản ghi và trạng thái là 'CHUA_KICH_HOAT' (tạo trước tại quầy)
+                // TRƯỜNG HỢP A: Đã có bản ghi 'CHUA_KICH_HOAT' (nhân viên tạo tại quầy).
+                // KHÔNG tự kích hoạt: ai biết số điện thoại cũng có thể đăng ký và xem đơn của khách đó.
+                // Lưu thông tin đăng ký, tài khoản chờ nhân viên gọi xác nhận số điện thoại rồi mới kích hoạt.
                 if ($existingUser) {
                     if ($existingUser->trang_thai === 'CHUA_KICH_HOAT') {
                         // Kiểm tra vai trò: Phải là CUSTOMER
@@ -84,12 +86,13 @@ class DangKyController extends Controller
                             ]);
                         }
 
-                        // Cập nhật thông tin (mat_khau_hash được cast 'hashed' tự động băm)
+                        // Cập nhật thông tin (mat_khau_hash được cast 'hashed' tự động băm), vẫn CHUA_KICH_HOAT
                         $existingUser->forceFill([
                             'ho_ten' => $hoTen,
                             'email' => $email,
                             'mat_khau_hash' => $matKhau,
-                            'trang_thai' => 'ACTIVE',
+                            'trang_thai' => 'CHUA_KICH_HOAT',
+                            'da_xac_thuc_dien_thoai' => false,
                         ])->save();
 
                         // Đảm bảo hồ sơ khách hàng tồn tại
@@ -119,7 +122,7 @@ class DangKyController extends Controller
                     throw new \RuntimeException('Vai trò CUSTOMER không tồn tại trong hệ thống.');
                 }
 
-                $newUser = new NguoiDung();
+                $newUser = new NguoiDung;
                 $newUser->forceFill([
                     'ma_vai_tro' => $vaiTroCustomer->ma_vai_tro,
                     'ho_ten' => $hoTen,
@@ -147,7 +150,14 @@ class DangKyController extends Controller
             throw $e;
         }
 
-        // 4. Đăng nhập và điều hướng
+        // 4a. Số điện thoại đã có ở sân: chờ nhân viên xác nhận, chưa cho đăng nhập
+        if ($user->trang_thai !== 'ACTIVE') {
+            return redirect()
+                ->route('dang-nhap')
+                ->with('thanh_cong', 'Số điện thoại này đã có lịch đặt tại sân. Tài khoản sẽ được kích hoạt sau khi nhân viên sân gọi xác nhận số điện thoại của bạn.');
+        }
+
+        // 4b. Tài khoản mới: đăng nhập ngay (đánh dấu chưa xác minh SĐT để nhân viên xác minh sau)
         Auth::login($user);
         $request->session()->regenerate();
 

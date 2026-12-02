@@ -11,8 +11,9 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Đặt sân tại quầy: tìm khách theo số điện thoại, chưa có thì tạo tài khoản khách
- * ở trạng thái CHUA_KICH_HOAT (không mật khẩu). Sau này khách đăng ký bằng đúng số này
- * sẽ kích hoạt lại chính tài khoản đó (DangKyController đã hỗ trợ), giữ nguyên lịch sử đơn.
+ * ở trạng thái CHUA_KICH_HOAT (không mật khẩu). Sau này khách đăng ký bằng đúng số này thì
+ * tài khoản chờ nhân viên xác nhận số điện thoại (XacNhanTaiKhoanController) rồi mới kích hoạt,
+ * giữ nguyên lịch sử đơn.
  */
 class KhachTaiQuayService
 {

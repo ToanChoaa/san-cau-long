@@ -8,6 +8,7 @@ use App\Http\Controllers\QuanTri\BaoCaoDoanhThuController;
 use App\Http\Controllers\QuanTri\DatSanQuayController;
 use App\Http\Controllers\QuanTri\DonDatSanController;
 use App\Http\Controllers\QuanTri\LichKhoaSanController;
+use App\Http\Controllers\QuanTri\XacNhanTaiKhoanController;
 use App\Http\Controllers\TaiKhoanController;
 use Illuminate\Support\Facades\Route;
 
@@ -163,6 +164,13 @@ Route::middleware(['auth'])->prefix('quan-tri')->name('quan-tri.')->group(functi
     Route::prefix('dat-san-quay')->name('dat-san-quay.')->middleware('vai_tro:ADMIN,OWNER,STAFF')->group(function () {
         Route::get('/', [DatSanQuayController::class, 'index'])->name('index');
         Route::post('/', [DatSanQuayController::class, 'store'])->name('store');
+    });
+
+    // Xác nhận tài khoản khách thay OTP (ADMIN, OWNER, STAFF)
+    Route::prefix('xac-nhan-tai-khoan')->name('xac-nhan-tai-khoan.')->middleware('vai_tro:ADMIN,OWNER,STAFF')->group(function () {
+        Route::get('/', [XacNhanTaiKhoanController::class, 'index'])->name('index');
+        Route::post('/{nguoiDung}/xac-nhan', [XacNhanTaiKhoanController::class, 'xacNhan'])->whereNumber('nguoiDung')->name('xac-nhan');
+        Route::post('/{nguoiDung}/tu-choi', [XacNhanTaiKhoanController::class, 'tuChoi'])->whereNumber('nguoiDung')->name('tu-choi');
     });
 
     // Lịch khóa sân: STAFF xem, ADMIN / OWNER tạo và mở khóa
