@@ -24,6 +24,16 @@
                         <a href="{{ route('trang-chu') }}" class="text-gray-600 hover:text-emerald-600 font-medium px-3 py-2 rounded-md text-sm transition">
                             Trang chủ
                         </a>
+                        <a href="{{ route('dat-san.index') }}" class="{{ request()->routeIs('dat-san.*') ? 'text-emerald-700' : 'text-gray-600' }} hover:text-emerald-600 font-medium px-3 py-2 rounded-md text-sm transition">
+                            Đặt sân
+                        </a>
+                        @auth
+                            @if (Auth::user()->isCustomer())
+                                <a href="{{ route('don-cua-toi.index') }}" class="{{ request()->routeIs('don-cua-toi.*') ? 'text-emerald-700' : 'text-gray-600' }} hover:text-emerald-600 font-medium px-3 py-2 rounded-md text-sm transition">
+                                    Đơn của tôi
+                                </a>
+                            @endif
+                        @endauth
                     </nav>
                 </div>
 

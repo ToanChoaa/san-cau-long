@@ -1,0 +1,64 @@
+@extends('layouts.quan-tri')
+
+@section('tieu-de', 'Đơn Đặt Sân - Quản Trị')
+
+@section('noi-dung')
+<div class="space-y-6">
+    <div>
+        <h2 class="text-2xl font-bold text-gray-800">Đơn đặt sân</h2>
+        <p class="text-sm text-gray-500 mt-1">Xác nhận tiền đã nhận (trả đủ hoặc đặt cọc) và hủy đơn. Đơn giữ chỗ quá hạn chưa trả tiền không được tính doanh thu.</p>
+    </div>
+
+    <form method="GET" action="{{ route('quan-tri.don-dat-san.index') }}" class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm grid grid-cols-1 sm:grid-cols-4 gap-3">
+        <input type="text" name="tu_khoa" value="{{ request('tu_khoa') }}" placeholder="Mã đơn, tên hoặc SĐT khách" class="sm:col-span-2 px-3 py-2 border border-gray-300 rounded-lg text-sm">
+        <input type="date" name="ngay" value="{{ request('ngay') }}" class="px-3 py-2 border border-gray-300 rounded-lg text-sm" aria-label="Ngày chơi">
+        <div class="flex gap-2">
+            <select name="trang_thai" class="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white" aria-label="Trạng thái">
+                <option value="">-- Trạng thái --</option>
+                @foreach (['GIU_CHO' => 'Đang giữ chỗ', 'DA_XAC_NHAN' => 'Đã xác nhận', 'DA_NHAN_SAN' => 'Đã nhận sân', 'HOAN_THANH' => 'Hoàn thành', 'DA_HUY' => 'Đã hủy', 'HET_HAN' => 'Hết hạn'] as $ma => $ten)
+                    <option value="{{ $ma }}" @selected(request('trang_thai') === $ma)>{{ $ten }}</option>
+                @endforeach
+            </select>
+            <button type="submit" class="bg-gray-800 hover:bg-gray-900 text-white px-4 py-2 rounded-lg text-sm font-medium cursor-pointer">Lọc</button>
+        </div>
+    </form>
+
+    <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+                <thead class="bg-gray-50 border-b border-gray-200 text-gray-600 uppercase text-xs">
+                    <tr>
+                        <th class="px-5 py-3">Mã đơn</th>
+                        <th class="px-5 py-3">Khách</th>
+                        <th class="px-5 py-3">Sân / giờ</th>
+                        <th class="px-5 py-3 text-right">Tổng</th>
+                        <th class="px-5 py-3 text-right">Đã thu</th>
+                        <th class="px-5 py-3 text-center">Trạng thái</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100 text-gray-700">
+                    @forelse ($danhSachDon as $don)
+                        <tr class="hover:bg-gray-50">
+                            <td class="px-5 py-3"><a href="{{ route('quan-tri.don-dat-san.show', $don) }}" class="font-mono font-bold text-emerald-700 hover:underline">{{ $don->ma_don_code }}</a></td>
+                            <td class="px-5 py-3">{{ $don->khachHang?->ho_ten }}<div class="text-xs text-gray-500">{{ $don->khachHang?->so_dien_thoai }}</div></td>
+                            <td class="px-5 py-3 text-xs">
+                                @foreach ($don->chiTietDatSans->sortBy([['ngay_choi', 'asc'], ['gio_bat_dau', 'asc']]) as $ct)
+                                    <div>{{ $ct->san?->ten_san }} · {{ $ct->ngay_choi->format('d/m') }} {{ substr($ct->gio_bat_dau, 0, 5) }}–{{ substr($ct->gio_ket_thuc, 0, 5) }}</div>
+                                @endforeach
+                            </td>
+                            <td class="px-5 py-3 text-right whitespace-nowrap">{{ number_format((float) $don->tong_thanh_toan, 0, ',', '.') }} đ</td>
+                            <td class="px-5 py-3 text-right whitespace-nowrap">{{ number_format((float) $don->da_tra, 0, ',', '.') }} đ</td>
+                            <td class="px-5 py-3 text-center">@include('partials.trang-thai-don', ['don' => $don])</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="6" class="px-5 py-10 text-center text-gray-500">Không có đơn nào.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+        @if ($danhSachDon->hasPages())
+            <div class="px-5 py-4 border-t border-gray-200">{{ $danhSachDon->links() }}</div>
+        @endif
+    </div>
+</div>
+@endsection

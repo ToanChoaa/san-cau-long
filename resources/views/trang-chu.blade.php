@@ -17,14 +17,13 @@
             Hệ thống 4 sân cầu lông chuẩn quốc tế, đèn LED chống chói công nghệ mới, sàn thảm chống chấn thương. Mở cửa phục vụ từ 05:00 đến 22:00 mỗi ngày.
         </p>
         <div class="flex flex-col sm:flex-row justify-center items-center gap-4">
-            <!-- Nút Đặt sân ngay (Tạm thời chưa gắn link) -->
-            <button
-                type="button"
-                class="w-full sm:w-auto bg-amber-400 hover:bg-amber-300 text-gray-900 font-bold px-8 py-3.5 rounded-xl shadow-lg hover:shadow-xl transition duration-150 transform hover:-translate-y-0.5 cursor-pointer text-base"
-                title="Chức năng đặt sân trực tuyến sắp ra mắt"
+            <!-- Nút Đặt sân ngay -->
+            <a
+                href="{{ route('dat-san.index') }}"
+                class="w-full sm:w-auto text-center bg-amber-400 hover:bg-amber-300 text-gray-900 font-bold px-8 py-3.5 rounded-xl shadow-lg hover:shadow-xl transition duration-150 transform hover:-translate-y-0.5 text-base"
             >
                 🏸 Đặt sân ngay
-            </button>
+            </a>
             <a
                 href="#thong-tin-san"
                 class="w-full sm:w-auto bg-white/10 hover:bg-white/20 text-white font-medium px-6 py-3.5 rounded-xl border border-white/20 transition duration-150 text-base"

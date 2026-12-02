@@ -2,6 +2,9 @@
 
 use App\Http\Controllers\Auth\DangKyController;
 use App\Http\Controllers\Auth\DangNhapController;
+use App\Http\Controllers\KhachHang\DatSanController as KhachDatSanController;
+use App\Http\Controllers\KhachHang\DonCuaToiController;
+use App\Http\Controllers\QuanTri\DonDatSanController;
 use Illuminate\Support\Facades\Route;
 
 // Trang chủ
@@ -134,4 +137,25 @@ Route::middleware(['auth'])->prefix('quan-tri')->name('quan-tri.')->group(functi
             Route::get('/{khuyenMai}', [KhuyenMaiController::class, 'show'])->whereNumber('khuyenMai')->name('show');
         });
     });
+
+    // Đơn đặt sân: xem, xác nhận đã nhận tiền (kể cả tiền cọc), hủy (ADMIN, OWNER, STAFF - giới hạn theo cơ sở)
+    Route::prefix('don-dat-san')->name('don-dat-san.')->middleware('vai_tro:ADMIN,OWNER,STAFF')->group(function () {
+        Route::get('/', [DonDatSanController::class, 'index'])->name('index');
+        Route::get('/{don}', [DonDatSanController::class, 'show'])->whereNumber('don')->name('show');
+        Route::post('/{don}/xac-nhan-thanh-toan', [DonDatSanController::class, 'xacNhanThanhToan'])->whereNumber('don')->name('xac-nhan-thanh-toan');
+        Route::post('/{don}/huy', [DonDatSanController::class, 'huy'])->whereNumber('don')->name('huy');
+    });
+});
+
+// Đặt sân cho khách: ai cũng xem được lưới giờ, phải đăng nhập tài khoản khách hàng mới đặt được
+Route::get('/dat-san', [KhachDatSanController::class, 'index'])->name('dat-san.index');
+Route::post('/dat-san', [KhachDatSanController::class, 'store'])
+    ->middleware(['auth', 'vai_tro:CUSTOMER', 'throttle:20,1'])
+    ->name('dat-san.store');
+
+// Đơn của tôi (khách hàng)
+Route::middleware(['auth', 'vai_tro:CUSTOMER'])->prefix('don-cua-toi')->name('don-cua-toi.')->group(function () {
+    Route::get('/', [DonCuaToiController::class, 'index'])->name('index');
+    Route::get('/{don}', [DonCuaToiController::class, 'show'])->whereNumber('don')->name('show');
+    Route::post('/{don}/huy', [DonCuaToiController::class, 'huy'])->whereNumber('don')->name('huy');
 });
