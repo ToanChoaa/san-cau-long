@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -15,12 +16,180 @@ use Illuminate\Support\Facades\DB;
  *   - Đơn đã đặt cọc rồi bị hủy => tiền cọc là tiền PHẢI HOÀN cho khách (chính sách đã chốt),
  *     không tính doanh thu; xem tongPhaiHoan() và bảng hoan_tien.
  * Lưu ý: khi một đơn bị hủy, doanh thu các kỳ trước có tiền của đơn đó sẽ giảm tương ứng.
+ *
+ * Tham số $maCoSo: null = mọi cơ sở, int = một cơ sở, mảng = nhiều cơ sở (vd các cơ sở của một chủ sân).
  */
 class DoanhThuService
 {
     public const TRANG_THAI_KHONG_TINH = ['DA_HUY', 'HET_HAN'];
 
-    public function tongDaThu(CarbonInterface $tu, CarbonInterface $den, ?int $maCoSo = null): float
+    /** Trạng thái chi tiết được tính là "sân có người chơi" khi tính tỷ lệ lấp đầy. */
+    public const TRANG_THAI_LAP_DAY = ['DA_DAT', 'DA_NHAN_SAN', 'HOAN_THANH'];
+
+    /**
+     * @param  int|array<int, int>|null  $maCoSo
+     */
+    public function tongDaThu(CarbonInterface $tu, CarbonInterface $den, int|array|null $maCoSo = null): float
+    {
+        return round((float) $this->truyVanDaThu($tu, $den, $maCoSo)->sum('tt.so_tien'), 2);
+    }
+
+    /**
+     * Doanh thu từng ngày trong khoảng (ngày không có tiền vẫn có mặt với 0).
+     *
+     * @param  int|array<int, int>|null  $maCoSo
+     * @return array<string, float> 'Y-m-d' => số tiền
+     */
+    public function doanhThuTheoNgay(CarbonInterface $tu, CarbonInterface $den, int|array|null $maCoSo = null): array
+    {
+        $theoNgay = $this->truyVanDaThu($tu, $den, $maCoSo)
+            ->selectRaw('DATE(tt.thoi_gian_thanh_toan) as ngay, SUM(tt.so_tien) as tong')
+            ->groupByRaw('DATE(tt.thoi_gian_thanh_toan)')
+            ->pluck('tong', 'ngay');
+
+        $ketQua = [];
+        for ($d = Carbon::parse($tu)->startOfDay(); $d->lte($den); $d->addDay()) {
+            $ketQua[$d->toDateString()] = round((float) ($theoNgay[$d->toDateString()] ?? 0), 2);
+        }
+
+        return $ketQua;
+    }
+
+    /**
+     * @param  int|array<int, int>|null  $maCoSo
+     * @return array{TIEN_MAT: float, CHUYEN_KHOAN: float}
+     */
+    public function doanhThuTheoPhuongThuc(CarbonInterface $tu, CarbonInterface $den, int|array|null $maCoSo = null): array
+    {
+        $tong = $this->truyVanDaThu($tu, $den, $maCoSo)
+            ->selectRaw('tt.phuong_thuc, SUM(tt.so_tien) as tong')
+            ->groupBy('tt.phuong_thuc')
+            ->pluck('tong', 'phuong_thuc');
+
+        return [
+            'TIEN_MAT' => round((float) ($tong['TIEN_MAT'] ?? 0), 2),
+            'CHUYEN_KHOAN' => round((float) ($tong['CHUYEN_KHOAN'] ?? 0), 2),
+        ];
+    }
+
+    /**
+     * Tổng tiền sân còn nợ khách (đơn hủy / hết hạn: đã thu - đã hoàn), không giới hạn thời gian.
+     *
+     * @param  int|array<int, int>|null  $maCoSo
+     */
+    public function tongPhaiHoan(int|array|null $maCoSo = null): float
+    {
+        $daThu = DB::table('thanh_toan as tt')
+            ->join('don_dat_san as d', 'd.ma_don_dat', '=', 'tt.ma_don_dat')
+            ->where('tt.trang_thai', 'DA_THANH_TOAN')
+            ->whereIn('d.trang_thai', self::TRANG_THAI_KHONG_TINH);
+        $this->locTheoCoSo($daThu, $maCoSo);
+
+        $daHoan = DB::table('hoan_tien as tt')
+            ->join('don_dat_san as d', 'd.ma_don_dat', '=', 'tt.ma_don_dat')
+            ->whereIn('d.trang_thai', self::TRANG_THAI_KHONG_TINH);
+        $this->locTheoCoSo($daHoan, $maCoSo);
+
+        return round(max((float) $daThu->sum('tt.so_tien') - (float) $daHoan->sum('tt.so_tien'), 0), 2);
+    }
+
+    /**
+     * Tiền đã chuyển trả khách trong khoảng thời gian (theo thoi_gian_hoan).
+     *
+     * @param  int|array<int, int>|null  $maCoSo
+     */
+    public function tongDaHoan(CarbonInterface $tu, CarbonInterface $den, int|array|null $maCoSo = null): float
+    {
+        $query = DB::table('hoan_tien as tt')->whereBetween('tt.thoi_gian_hoan', [$tu, $den]);
+        $this->locTheoCoSo($query, $maCoSo);
+
+        return round((float) $query->sum('tt.so_tien'), 2);
+    }
+
+    /**
+     * Số đơn theo trạng thái, xét các đơn có ít nhất một lượt chơi trong khoảng ngày.
+     *
+     * @param  int|array<int, int>|null  $maCoSo
+     * @return array<string, int>
+     */
+    public function soDonTheoTrangThai(CarbonInterface $tu, CarbonInterface $den, int|array|null $maCoSo = null): array
+    {
+        $maCoSos = $this->danhSachCoSo($maCoSo);
+
+        return DB::table('don_dat_san as d')
+            ->whereExists(function ($q) use ($tu, $den, $maCoSos) {
+                $q->select(DB::raw(1))
+                    ->from('chi_tiet_dat_san as ct')
+                    ->join('san as s', 's.ma_san', '=', 'ct.ma_san')
+                    ->whereColumn('ct.ma_don_dat', 'd.ma_don_dat')
+                    ->whereBetween('ct.ngay_choi', [$tu->toDateString(), $den->toDateString()])
+                    ->when($maCoSos !== null, fn ($q2) => $q2->whereIn('s.ma_co_so', $maCoSos));
+            })
+            ->selectRaw('d.trang_thai, COUNT(*) as so')
+            ->groupBy('d.trang_thai')
+            ->pluck('so', 'trang_thai')
+            ->map(fn ($so) => (int) $so)
+            ->all();
+    }
+
+    /**
+     * Tỷ lệ lấp đầy = số phút sân có người đặt (đã xác nhận / nhận sân / hoàn thành)
+     * chia số phút sân mở cửa (sân đang HOAT_DONG x giờ mở cửa x số ngày).
+     * Kèm tỷ lệ theo từng khung 1 giờ để thấy giờ vàng / giờ thấp điểm.
+     *
+     * @param  int|array<int, int>|null  $maCoSo
+     * @return array{tong: float, theoGio: array<int, float>}
+     */
+    public function tyLeLapDay(CarbonInterface $tu, CarbonInterface $den, int|array|null $maCoSo = null): array
+    {
+        $soNgay = (int) Carbon::parse($tu)->startOfDay()->diffInDays(Carbon::parse($den)->startOfDay()) + 1;
+        $maCoSos = $this->danhSachCoSo($maCoSo);
+
+        // Phút mở cửa theo từng giờ trong ngày: [giờ => số sân-phút mỗi ngày]
+        $moCuaTheoGio = array_fill(0, 24, 0);
+        $coSos = DB::table('co_so_san as cs')
+            ->when($maCoSos !== null, fn ($q) => $q->whereIn('cs.ma_co_so', $maCoSos))
+            ->get(['cs.ma_co_so', 'cs.gio_mo_cua', 'cs.gio_dong_cua']);
+        $soSan = DB::table('san')->where('trang_thai', 'HOAT_DONG')
+            ->whereIn('ma_co_so', $coSos->pluck('ma_co_so'))
+            ->selectRaw('ma_co_so, COUNT(*) as so')->groupBy('ma_co_so')->pluck('so', 'ma_co_so');
+
+        foreach ($coSos as $cs) {
+            $this->congPhutTheoGio($moCuaTheoGio, $this->phut($cs->gio_mo_cua), $this->phut($cs->gio_dong_cua), (int) ($soSan[$cs->ma_co_so] ?? 0));
+        }
+
+        // Dùng foreach (không dùng ->each(fn ...)): arrow function chụp biến theo giá trị nên không cộng dồn được.
+        $daDatTheoGio = array_fill(0, 24, 0);
+        $chiTiets = DB::table('chi_tiet_dat_san as ct')
+            ->join('san as s', 's.ma_san', '=', 'ct.ma_san')
+            ->whereIn('ct.trang_thai', self::TRANG_THAI_LAP_DAY)
+            ->whereBetween('ct.ngay_choi', [$tu->toDateString(), $den->toDateString()])
+            ->when($maCoSos !== null, fn ($q) => $q->whereIn('s.ma_co_so', $maCoSos))
+            ->get(['ct.gio_bat_dau', 'ct.gio_ket_thuc']);
+
+        foreach ($chiTiets as $ct) {
+            $this->congPhutTheoGio($daDatTheoGio, $this->phut($ct->gio_bat_dau), $this->phut($ct->gio_ket_thuc), 1);
+        }
+
+        $theoGio = [];
+        foreach ($moCuaTheoGio as $gio => $phutMo) {
+            if ($phutMo > 0) {
+                $theoGio[$gio] = round($daDatTheoGio[$gio] / ($phutMo * $soNgay) * 100, 1);
+            }
+        }
+
+        $tongMo = array_sum($moCuaTheoGio) * $soNgay;
+
+        return [
+            'tong' => $tongMo > 0 ? round(array_sum($daDatTheoGio) / $tongMo * 100, 1) : 0.0,
+            'theoGio' => $theoGio,
+        ];
+    }
+
+    /**
+     * @param  int|array<int, int>|null  $maCoSo
+     */
+    private function truyVanDaThu(CarbonInterface $tu, CarbonInterface $den, int|array|null $maCoSo): Builder
     {
         $query = DB::table('thanh_toan as tt')
             ->join('don_dat_san as d', 'd.ma_don_dat', '=', 'tt.ma_don_dat')
@@ -30,37 +199,54 @@ class DoanhThuService
 
         $this->locTheoCoSo($query, $maCoSo);
 
-        return round((float) $query->sum('tt.so_tien'), 2);
+        return $query;
     }
 
-    /** Tổng tiền sân còn nợ khách (đơn hủy / hết hạn: đã thu - đã hoàn). */
-    public function tongPhaiHoan(?int $maCoSo = null): float
+    /**
+     * Lọc bảng có cột tt.ma_don_dat theo cơ sở của đơn.
+     *
+     * @param  int|array<int, int>|null  $maCoSo
+     */
+    private function locTheoCoSo(Builder $query, int|array|null $maCoSo): void
     {
-        $daThu = DB::table('thanh_toan as tt')
-            ->join('don_dat_san as d', 'd.ma_don_dat', '=', 'tt.ma_don_dat')
-            ->where('tt.trang_thai', 'DA_THANH_TOAN')
-            ->whereIn('d.trang_thai', self::TRANG_THAI_KHONG_TINH);
-        $this->locTheoCoSo($daThu, $maCoSo);
-
-        $daHoan = DB::table('hoan_tien as tt')
-            ->join('don_dat_san as d', 'd.ma_don_dat', '=', 'tt.ma_don_dat');
-        $this->locTheoCoSo($daHoan, $maCoSo);
-
-        return round(max((float) $daThu->sum('tt.so_tien') - (float) $daHoan->sum('tt.so_tien'), 0), 2);
-    }
-
-    private function locTheoCoSo(Builder $query, ?int $maCoSo): void
-    {
-        if ($maCoSo === null) {
+        $maCoSos = $this->danhSachCoSo($maCoSo);
+        if ($maCoSos === null) {
             return;
         }
 
-        $query->whereExists(function ($q) use ($maCoSo) {
+        $query->whereExists(function ($q) use ($maCoSos) {
             $q->select(DB::raw(1))
                 ->from('chi_tiet_dat_san as ct')
                 ->join('san as s', 's.ma_san', '=', 'ct.ma_san')
                 ->whereColumn('ct.ma_don_dat', 'tt.ma_don_dat')
-                ->where('s.ma_co_so', $maCoSo);
+                ->whereIn('s.ma_co_so', $maCoSos);
         });
+    }
+
+    /**
+     * @param  int|array<int, int>|null  $maCoSo
+     * @return array<int, int>|null
+     */
+    private function danhSachCoSo(int|array|null $maCoSo): ?array
+    {
+        return $maCoSo === null ? null : array_values((array) $maCoSo);
+    }
+
+    /** Cộng số phút của khoảng [tu, den) vào từng ô giờ, nhân hệ số $heSo. */
+    private function congPhutTheoGio(array &$theoGio, int $tu, int $den, int $heSo): void
+    {
+        for ($gio = intdiv($tu, 60); $gio < 24 && $gio * 60 < $den; $gio++) {
+            $phut = min($den, ($gio + 1) * 60) - max($tu, $gio * 60);
+            if ($phut > 0) {
+                $theoGio[$gio] += $phut * $heSo;
+            }
+        }
+    }
+
+    private function phut(string $gio): int
+    {
+        [$h, $m] = array_map('intval', explode(':', $gio));
+
+        return $h * 60 + $m;
     }
 }

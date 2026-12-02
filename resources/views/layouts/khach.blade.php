@@ -47,9 +47,9 @@
                             Đăng ký
                         </a>
                     @else
-                        <span class="text-gray-700 text-sm font-medium hidden sm:inline-block">
+                        <a href="{{ route('tai-khoan.show') }}" class="text-gray-700 hover:text-emerald-700 text-sm font-medium hidden sm:inline-block" title="Tài khoản của tôi">
                             Xin chào, <strong class="text-emerald-700">{{ Auth::user()->ho_ten }}</strong>
-                        </span>
+                        </a>
 
                         @if (Auth::user()->isQuanTri())
                             <a href="{{ route('quan-tri.dashboard') }}" class="bg-amber-100 hover:bg-amber-200 text-amber-800 font-medium px-3 py-1.5 rounded-md text-sm transition flex items-center space-x-1">

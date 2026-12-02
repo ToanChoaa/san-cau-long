@@ -4,9 +4,11 @@ use App\Http\Controllers\Auth\DangKyController;
 use App\Http\Controllers\Auth\DangNhapController;
 use App\Http\Controllers\KhachHang\DatSanController as KhachDatSanController;
 use App\Http\Controllers\KhachHang\DonCuaToiController;
+use App\Http\Controllers\QuanTri\BaoCaoDoanhThuController;
 use App\Http\Controllers\QuanTri\DatSanQuayController;
 use App\Http\Controllers\QuanTri\DonDatSanController;
 use App\Http\Controllers\QuanTri\LichKhoaSanController;
+use App\Http\Controllers\TaiKhoanController;
 use Illuminate\Support\Facades\Route;
 
 // Trang chủ
@@ -152,6 +154,11 @@ Route::middleware(['auth'])->prefix('quan-tri')->name('quan-tri.')->group(functi
         Route::post('/{don}/hoan-thanh', [DonDatSanController::class, 'hoanThanh'])->whereNumber('don')->name('hoan-thanh');
     });
 
+    // Báo cáo doanh thu (ADMIN: mọi cơ sở, OWNER: cơ sở mình)
+    Route::get('/bao-cao-doanh-thu', [BaoCaoDoanhThuController::class, 'index'])
+        ->middleware('vai_tro:ADMIN,OWNER')
+        ->name('bao-cao-doanh-thu.index');
+
     // Đặt sân tại quầy (ADMIN, OWNER, STAFF - giới hạn cơ sở được quản lý)
     Route::prefix('dat-san-quay')->name('dat-san-quay.')->middleware('vai_tro:ADMIN,OWNER,STAFF')->group(function () {
         Route::get('/', [DatSanQuayController::class, 'index'])->name('index');
@@ -173,6 +180,13 @@ Route::get('/dat-san', [KhachDatSanController::class, 'index'])->name('dat-san.i
 Route::post('/dat-san', [KhachDatSanController::class, 'store'])
     ->middleware(['auth', 'vai_tro:CUSTOMER', 'throttle:20,1'])
     ->name('dat-san.store');
+
+// Tài khoản cá nhân (mọi người dùng đã đăng nhập)
+Route::middleware('auth')->prefix('tai-khoan')->name('tai-khoan.')->group(function () {
+    Route::get('/', [TaiKhoanController::class, 'show'])->name('show');
+    Route::put('/thong-tin', [TaiKhoanController::class, 'capNhatThongTin'])->name('thong-tin');
+    Route::put('/mat-khau', [TaiKhoanController::class, 'doiMatKhau'])->middleware('throttle:5,1')->name('mat-khau');
+});
 
 // Đơn của tôi (khách hàng)
 Route::middleware(['auth', 'vai_tro:CUSTOMER'])->prefix('don-cua-toi')->name('don-cua-toi.')->group(function () {
