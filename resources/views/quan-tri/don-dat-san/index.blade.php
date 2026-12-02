@@ -6,7 +6,7 @@
 <div class="space-y-6">
     <div>
         <h2 class="text-2xl font-bold text-gray-800">Đơn đặt sân</h2>
-        <p class="text-sm text-gray-500 mt-1">Xác nhận tiền đã nhận (trả đủ hoặc đặt cọc) và hủy đơn. Đơn giữ chỗ quá hạn chưa trả tiền không được tính doanh thu.</p>
+        <p class="text-sm text-gray-500 mt-1">Xác nhận tiền đã nhận (trả đủ hoặc cọc tối thiểu 50%), hủy đơn và hoàn tiền. Đơn hủy / hết hạn không tính doanh thu; tiền khách đã trả phải được hoàn lại.</p>
     </div>
 
     <form method="GET" action="{{ route('quan-tri.don-dat-san.index') }}" class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm grid grid-cols-1 sm:grid-cols-4 gap-3">
@@ -15,6 +15,7 @@
         <div class="flex gap-2">
             <select name="trang_thai" class="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white" aria-label="Trạng thái">
                 <option value="">-- Trạng thái --</option>
+                <option value="CHO_HOAN" @selected(request('trang_thai') === 'CHO_HOAN')>Chờ hoàn tiền</option>
                 @foreach (['GIU_CHO' => 'Đang giữ chỗ', 'DA_XAC_NHAN' => 'Đã xác nhận', 'DA_NHAN_SAN' => 'Đã nhận sân', 'HOAN_THANH' => 'Hoàn thành', 'DA_HUY' => 'Đã hủy', 'HET_HAN' => 'Hết hạn'] as $ma => $ten)
                     <option value="{{ $ma }}" @selected(request('trang_thai') === $ma)>{{ $ten }}</option>
                 @endforeach
@@ -48,7 +49,12 @@
                             </td>
                             <td class="px-5 py-3 text-right whitespace-nowrap">{{ number_format((float) $don->tong_thanh_toan, 0, ',', '.') }} đ</td>
                             <td class="px-5 py-3 text-right whitespace-nowrap">{{ number_format((float) $don->da_tra, 0, ',', '.') }} đ</td>
-                            <td class="px-5 py-3 text-center">@include('partials.trang-thai-don', ['don' => $don])</td>
+                            <td class="px-5 py-3 text-center">
+                                @include('partials.trang-thai-don', ['don' => $don])
+                                @if (in_array($don->trang_thai, ['DA_HUY', 'HET_HAN'], true) && (float) $don->da_tra > (float) $don->da_hoan)
+                                    <div class="mt-1 text-xs font-semibold text-rose-700">Chờ hoàn {{ number_format((float) $don->da_tra - (float) $don->da_hoan, 0, ',', '.') }} đ</div>
+                                @endif
+                            </td>
                         </tr>
                     @empty
                         <tr><td colspan="6" class="px-5 py-10 text-center text-gray-500">Không có đơn nào.</td></tr>

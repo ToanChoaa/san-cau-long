@@ -144,6 +144,8 @@ Route::middleware(['auth'])->prefix('quan-tri')->name('quan-tri.')->group(functi
         Route::get('/{don}', [DonDatSanController::class, 'show'])->whereNumber('don')->name('show');
         Route::post('/{don}/xac-nhan-thanh-toan', [DonDatSanController::class, 'xacNhanThanhToan'])->whereNumber('don')->name('xac-nhan-thanh-toan');
         Route::post('/{don}/huy', [DonDatSanController::class, 'huy'])->whereNumber('don')->name('huy');
+        Route::post('/{don}/hoan-tien', [DonDatSanController::class, 'hoanTien'])->whereNumber('don')->name('hoan-tien');
+        Route::post('/{don}/ghi-nhan-tien-sau-huy', [DonDatSanController::class, 'ghiNhanTienSauHuy'])->whereNumber('don')->name('ghi-nhan-tien-sau-huy');
     });
 });
 

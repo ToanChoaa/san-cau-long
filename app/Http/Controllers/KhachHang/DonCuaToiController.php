@@ -8,6 +8,7 @@ use App\Http\Requests\DatSan\HuyDonRequest;
 use App\Models\DonDatSan;
 use App\Services\DatSan\HuyDonService;
 use App\Services\DatSan\VietQrService;
+use App\Services\DatSan\XacNhanThanhToanService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -38,7 +39,11 @@ class DonCuaToiController extends Controller
         $coTheThanhToan = $conLai > 0 && in_array($don->trang_thai, ['GIU_CHO', 'DA_XAC_NHAN'], true) && ! $don->daQuaHanGiuCho();
         $chuyenKhoan = $coTheThanhToan ? $vietQr->thongTinChuyenKhoan($don, $conLai) : null;
 
-        return view('don-cua-toi.show', compact('don', 'daTra', 'conLai', 'coTheThanhToan', 'chuyenKhoan'));
+        // Chưa trả đồng nào: thêm mã QR cho khoản cọc tối thiểu 50%
+        $tienCoc = XacNhanThanhToanService::tienCocToiThieu($don);
+        $chuyenKhoanCoc = ($chuyenKhoan && $daTra <= 0 && $tienCoc < $conLai) ? $vietQr->thongTinChuyenKhoan($don, $tienCoc) : null;
+
+        return view('don-cua-toi.show', compact('don', 'daTra', 'conLai', 'coTheThanhToan', 'chuyenKhoan', 'chuyenKhoanCoc'));
     }
 
     public function huy(HuyDonRequest $request, DonDatSan $don, HuyDonService $huyDon): RedirectResponse

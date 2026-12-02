@@ -62,8 +62,17 @@
                 <div class="flex justify-between"><span class="text-gray-600">Giảm giá {{ $don->khuyenMai ? '('.$don->khuyenMai->ma_code.')' : '' }}</span><span>-{{ $tien($don->tien_giam) }}</span></div>
                 <div class="flex justify-between font-bold text-base border-t border-gray-100 pt-2"><span>Tổng cần thanh toán</span><span>{{ $tien($don->tong_thanh_toan) }}</span></div>
                 <div class="flex justify-between text-emerald-700"><span>Đã thanh toán</span><span>{{ $tien($daTra) }}</span></div>
-                @if (! in_array($don->trang_thai, ['DA_HUY', 'HET_HAN'], true))
+                @if ($don->laDonPhaiHoanTien())
+                    @if ($daTra > 0)
+                        <div class="flex justify-between"><span class="text-gray-600">Sân đã hoàn lại</span><span>{{ $tien($don->soTienDaHoan()) }}</span></div>
+                        <div class="flex justify-between font-semibold"><span>Sân còn phải hoàn cho bạn</span><span>{{ $tien($don->soTienPhaiHoan()) }}</span></div>
+                        <p class="text-xs text-gray-500">Đơn đã hủy / hết hạn: sân sẽ chuyển khoản lại toàn bộ số tiền bạn đã trả. Vui lòng liên hệ sân để cung cấp số tài khoản nhận tiền.</p>
+                    @endif
+                @else
                     <div class="flex justify-between font-semibold"><span>Còn lại</span><span>{{ $tien($conLai) }}</span></div>
+                    @if ($daTra <= 0 && $conLai > 0)
+                        <div class="flex justify-between text-amber-700"><span>Đặt cọc tối thiểu (50%)</span><span>{{ $tien(\App\Services\DatSan\XacNhanThanhToanService::tienCocToiThieu($don)) }}</span></div>
+                    @endif
                 @endif
             </div>
         </div>
@@ -82,7 +91,13 @@
                             <div><dt class="inline text-gray-500">Số tiền:</dt> <dd class="inline font-semibold">{{ $tien($chuyenKhoan['soTien']) }}</dd></div>
                             <div><dt class="inline text-gray-500">Nội dung:</dt> <dd class="inline font-mono font-semibold">{{ $chuyenKhoan['noiDung'] }}</dd></div>
                         </dl>
-                        <p class="text-xs text-gray-500">Sau khi chuyển khoản, nhân viên sân sẽ kiểm tra và xác nhận. Bạn cũng có thể đặt cọc một phần hoặc trả tiền mặt tại quầy.</p>
+                        @if ($chuyenKhoanCoc)
+                            <details class="text-sm">
+                                <summary class="cursor-pointer text-emerald-700 font-medium">Chỉ đặt cọc 50% ({{ $tien($chuyenKhoanCoc['soTien']) }})</summary>
+                                <img src="{{ $chuyenKhoanCoc['url'] }}" alt="Mã VietQR đặt cọc đơn {{ $don->ma_don_code }}" class="w-full rounded-lg border border-gray-100 mt-2" loading="lazy">
+                            </details>
+                        @endif
+                        <p class="text-xs text-gray-500">Sau khi chuyển khoản, nhân viên sân sẽ kiểm tra và xác nhận. Lần đầu cần trả ít nhất 50% (đặt cọc); bạn cũng có thể trả tiền mặt tại quầy. Nếu đơn bị hủy, sân sẽ hoàn lại toàn bộ tiền bạn đã trả.</p>
                     @else
                         <p class="text-sm text-gray-600">Vui lòng thanh toán (hoặc đặt cọc) tại quầy, đọc mã đơn <strong class="font-mono">{{ $don->ma_don_code }}</strong> cho nhân viên.</p>
                     @endif
@@ -94,7 +109,7 @@
                 <form method="POST" action="{{ route('don-cua-toi.huy', $don) }}" class="bg-white rounded-xl border border-gray-200 shadow-sm p-5 space-y-3" onsubmit="return confirm('Bạn chắc chắn muốn hủy đơn {{ $don->ma_don_code }}?');">
                     @csrf
                     <h2 class="font-semibold text-gray-800">Hủy đơn</h2>
-                    <p class="text-xs text-gray-500">Được tự hủy đến trước giờ chơi {{ \App\Services\DatSan\HuyDonService::SO_PHUT_TOI_THIEU_TRUOC_GIO_CHOI }} phút. Tiền đã đặt cọc (nếu có) được ghi nhận lại, vui lòng liên hệ sân về việc hoàn tiền.</p>
+                    <p class="text-xs text-gray-500">Được tự hủy đến trước giờ chơi {{ \App\Services\DatSan\HuyDonService::SO_PHUT_TOI_THIEU_TRUOC_GIO_CHOI }} phút. Tiền bạn đã trả (nếu có) sẽ được sân chuyển khoản hoàn lại.</p>
                     <textarea name="ly_do_huy" rows="2" maxlength="1000" required class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" placeholder="Lý do hủy">{{ old('ly_do_huy') }}</textarea>
                     <button type="submit" class="w-full bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-medium px-4 py-2 rounded-lg text-sm cursor-pointer">Hủy đơn</button>
                 </form>

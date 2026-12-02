@@ -208,17 +208,22 @@ class TrangDatSanTest extends TestCase
         $don = $this->datQuaService('16:00', '17:00');
 
         $this->actingAs($this->staff)
-            ->post(route('quan-tri.don-dat-san.xac-nhan-thanh-toan', $don), ['so_tien' => '30.000', 'phuong_thuc' => 'CHUYEN_KHOAN', 'ma_giao_dich' => 'FT1'])
+            ->post(route('quan-tri.don-dat-san.xac-nhan-thanh-toan', $don), ['so_tien' => '50.000', 'phuong_thuc' => 'CHUYEN_KHOAN', 'ma_giao_dich' => 'FT1'])
             ->assertRedirect(route('quan-tri.don-dat-san.show', $don))
             ->assertSessionHas('thanh_cong');
 
         $this->assertSame('DA_XAC_NHAN', $don->fresh()->trang_thai);
-        $this->assertDatabaseHas('thanh_toan', ['ma_don_dat' => $don->ma_don_dat, 'so_tien' => 30000, 'trang_thai' => 'DA_THANH_TOAN']);
+        $this->assertDatabaseHas('thanh_toan', ['ma_don_dat' => $don->ma_don_dat, 'so_tien' => 50000, 'trang_thai' => 'DA_THANH_TOAN']);
 
         $this->actingAs($this->staff)->get(route('quan-tri.don-dat-san.show', $don))
             ->assertOk()
-            ->assertSee('30.000 đ')
-            ->assertSee('70.000 đ');
+            ->assertSee('50.000 đ');
+
+        // Cọc dưới 50% qua form bị từ chối
+        $don2 = $this->datQuaService('18:00', '19:00');
+        $this->actingAs($this->staff)
+            ->post(route('quan-tri.don-dat-san.xac-nhan-thanh-toan', $don2), ['so_tien' => '30.000', 'phuong_thuc' => 'TIEN_MAT'])
+            ->assertSessionHas('loi', fn ($loi) => str_contains($loi, '50%'));
     }
 
     public function test_nhan_vien_khong_ghi_nhan_tien_cho_don_qua_han_hoac_vuot_so_con_lai(): void

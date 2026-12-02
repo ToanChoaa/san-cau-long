@@ -118,17 +118,23 @@ class ThanhToanHuyDonDoanhThuTest extends TestCase
     {
         $don = $this->datDon();
 
-        $this->xacNhan->xacNhan($don, $this->staff, 30000, XacNhanThanhToanService::TIEN_MAT);
+        // Cọc dưới 50% (100.000 đ => tối thiểu 50.000 đ) bị từ chối, đơn vẫn đang giữ chỗ
+        $this->phaiLoi(ThanhToanKhongHopLeException::class, fn () => $this->xacNhan->xacNhan($don, $this->staff, 49999, XacNhanThanhToanService::TIEN_MAT));
+        $this->assertSame('GIU_CHO', $don->fresh()->trang_thai);
+
+        $this->xacNhan->xacNhan($don, $this->staff, 50000, XacNhanThanhToanService::TIEN_MAT);
         $this->assertSame('DA_XAC_NHAN', $don->fresh()->trang_thai, 'Có cọc là chốt đơn.');
-        $this->assertSame(70000.0, $don->fresh()->soTienConLai());
-        $this->assertSame(30000.0, $this->doanhThuCoSo(), 'Doanh thu chỉ gồm tiền đã nhận.');
+        $this->assertSame(50000.0, $don->fresh()->soTienConLai());
+        $this->assertSame(50000.0, $this->doanhThuCoSo(), 'Doanh thu chỉ gồm tiền đã nhận.');
 
         $this->phaiLoi(ThanhToanKhongHopLeException::class, fn () => $this->xacNhan->xacNhan($don, $this->staff, 80000, XacNhanThanhToanService::TIEN_MAT));
 
-        $this->xacNhan->xacNhan($don, $this->chuSan, 70000, XacNhanThanhToanService::TIEN_MAT);
+        // Đã đủ cọc thì các lần trả sau nhận bao nhiêu cũng được (không vượt số còn lại)
+        $this->xacNhan->xacNhan($don, $this->chuSan, 20000, XacNhanThanhToanService::TIEN_MAT);
+        $this->xacNhan->xacNhan($don, $this->chuSan, 30000, XacNhanThanhToanService::TIEN_MAT);
         $this->assertSame(0.0, $don->fresh()->soTienConLai());
         $this->assertSame(100000.0, $this->doanhThuCoSo());
-        $this->assertSame(2, DB::table('thanh_toan')->where('ma_don_dat', $don->ma_don_dat)->count());
+        $this->assertSame(3, DB::table('thanh_toan')->where('ma_don_dat', $don->ma_don_dat)->count());
 
         $this->phaiLoi(ThanhToanKhongHopLeException::class, fn () => $this->xacNhan->xacNhan($don, $this->staff, 1000, XacNhanThanhToanService::TIEN_MAT));
     }
@@ -185,7 +191,7 @@ class ThanhToanHuyDonDoanhThuTest extends TestCase
         $km = $this->taoKhuyenMai($this->coSo, ['so_luong_toi_da' => 5]);
         $donChuaTra = $this->datDon('08:00', '09:00', $km->ma_code);
         $donDaCoc = $this->datDon('10:00', '11:00');
-        $this->xacNhan->xacNhan($donDaCoc, $this->staff, 20000, XacNhanThanhToanService::TIEN_MAT);
+        $this->xacNhan->xacNhan($donDaCoc, $this->staff, 30000, XacNhanThanhToanService::TIEN_MAT); // 50% của 60.000
         $this->assertSame(1, $km->fresh()->so_luong_da_dung);
 
         // Cả 2 đều có giờ hết hạn đã qua
@@ -199,7 +205,7 @@ class ThanhToanHuyDonDoanhThuTest extends TestCase
         $this->assertSame(0, $km->fresh()->so_luong_da_dung, 'Đơn hết hạn phải trả lại lượt khuyến mãi.');
 
         $this->assertSame('DA_XAC_NHAN', $donDaCoc->fresh()->trang_thai, 'Đơn đã có cọc không bị cho hết hạn.');
-        $this->assertSame(20000.0, $this->doanhThuCoSo(), 'Chỉ có tiền cọc thực nhận, đơn hết hạn không góp doanh thu.');
+        $this->assertSame(30000.0, $this->doanhThuCoSo(), 'Chỉ có tiền cọc thực nhận, đơn hết hạn không góp doanh thu.');
 
         // Khung giờ của đơn hết hạn đã trống lại
         $this->assertSame('GIU_CHO', $this->datDon('08:00', '09:00')->trang_thai);
@@ -207,11 +213,12 @@ class ThanhToanHuyDonDoanhThuTest extends TestCase
 
     // ----------------------------- HỦY ĐƠN -----------------------------
 
-    public function test_huy_don_da_dat_coc_van_giu_tien_coc_va_tra_luot_khuyen_mai(): void
+    public function test_huy_don_da_dat_coc_luu_tien_coc_thanh_tien_phai_hoan_va_tra_luot_khuyen_mai(): void
     {
-        $km = $this->taoKhuyenMai($this->coSo);
+        $km = $this->taoKhuyenMai($this->coSo); // giảm 10% => tổng 90.000, cọc tối thiểu 45.000
         $don = $this->datDon('16:00', '17:00', $km->ma_code);
-        $coc = $this->xacNhan->xacNhan($don, $this->staff, 25000, XacNhanThanhToanService::CHUYEN_KHOAN, 'FT999');
+        $coc = $this->xacNhan->xacNhan($don, $this->staff, 45000, XacNhanThanhToanService::CHUYEN_KHOAN, 'FT999');
+        $this->assertSame(45000.0, $this->doanhThuCoSo());
 
         $this->huyDon->huy($don, $this->khach, 'Bận việc đột xuất');
 
@@ -222,12 +229,14 @@ class ThanhToanHuyDonDoanhThuTest extends TestCase
 
         $this->assertDatabaseHas('thanh_toan', [
             'ma_thanh_toan' => $coc->ma_thanh_toan,
-            'so_tien' => 25000,
+            'so_tien' => 45000,
             'trang_thai' => 'DA_THANH_TOAN',
             'ma_giao_dich' => 'FT999',
         ]);
-        $this->assertSame(25000.0, $don->soTienDaTra());
-        $this->assertSame(25000.0, $this->doanhThuCoSo(), 'Tiền cọc đã thu vẫn được tính.');
+        $this->assertSame(45000.0, $don->soTienDaTra(), 'Dòng tiền cọc vẫn được lưu.');
+        $this->assertSame(45000.0, $don->soTienPhaiHoan(), 'Đơn hủy thì tiền cọc phải hoàn cho khách.');
+        $this->assertSame(0.0, $this->doanhThuCoSo(), 'Tiền phải hoàn không tính doanh thu.');
+        $this->assertSame(45000.0, $this->doanhThu->tongPhaiHoan($this->coSo->ma_co_so));
         $this->assertSame(0, $km->fresh()->so_luong_da_dung);
 
         // Không ghi nhận thêm tiền cho đơn đã hủy
@@ -264,7 +273,9 @@ class ThanhToanHuyDonDoanhThuTest extends TestCase
         $this->phaiLoi(HuyDonKhongHopLeException::class, fn () => $this->huyDon->huy($don->fresh(), $staffKhac, 'Sân hỏng đèn'));
 
         $this->assertSame('DA_HUY', $this->huyDon->huy($don->fresh(), $this->staff, 'Sân hỏng đèn')->trang_thai);
-        $this->assertSame(100000.0, $this->doanhThuCoSo(), 'Hủy không xóa tiền đã thu (hoàn tiền là việc riêng).');
+        $this->assertSame(100000.0, $don->fresh()->soTienDaTra(), 'Hủy không xóa dòng thanh toán.');
+        $this->assertSame(100000.0, $don->fresh()->soTienPhaiHoan());
+        $this->assertSame(0.0, $this->doanhThuCoSo());
     }
 
     // ----------------------------- DOANH THU -----------------------------

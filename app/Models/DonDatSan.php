@@ -86,7 +86,7 @@ class DonDatSan extends Model
 
     /**
      * Tổng tiền ĐÃ THỰC NHẬN cho đơn (cọc + các lần trả sau), chỉ tính thanh toán DA_THANH_TOAN.
-     * Tiền cọc vẫn nằm ở đây kể cả khi đơn bị hủy sau đó.
+     * Không trừ tiền đã hoàn (xem soTienDaHoan / soTienPhaiHoan).
      */
     public function soTienDaTra(): float
     {
@@ -97,6 +97,32 @@ class DonDatSan extends Model
     public function soTienConLai(): float
     {
         return round(max((float) $this->tong_thanh_toan - $this->soTienDaTra(), 0), 2);
+    }
+
+    public function hoanTiens(): HasMany
+    {
+        return $this->hasMany(HoanTien::class, 'ma_don_dat', 'ma_don_dat');
+    }
+
+    /** Đơn đã hủy / hết hạn: mọi tiền khách đã trả phải được hoàn lại. */
+    public function laDonPhaiHoanTien(): bool
+    {
+        return in_array($this->trang_thai, ['DA_HUY', 'HET_HAN'], true);
+    }
+
+    public function soTienDaHoan(): float
+    {
+        return round((float) $this->hoanTiens()->sum('so_tien'), 2);
+    }
+
+    /** Số tiền sân còn nợ khách (chỉ có ở đơn đã hủy / hết hạn). */
+    public function soTienPhaiHoan(): float
+    {
+        if (! $this->laDonPhaiHoanTien()) {
+            return 0.0;
+        }
+
+        return round(max($this->soTienDaTra() - $this->soTienDaHoan(), 0), 2);
     }
 
     /** Cơ sở của đơn (một đơn chỉ gồm sân của 1 cơ sở - DatSanService đảm bảo). */

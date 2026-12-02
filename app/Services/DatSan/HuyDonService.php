@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\DB;
  * QUAN TRỌNG (bẫy #1): procedure tự START TRANSACTION / COMMIT nên KHÔNG được gọi bên trong
  * DB::transaction (sẽ commit ngầm transaction ngoài). Ở đây gọi đứng riêng.
  *
- * - Không đụng tới thanh_toan: tiền cọc / tiền đã trả vẫn được lưu nguyên sau khi hủy.
+ * - Không đụng tới thanh_toan: tiền cọc / tiền đã trả vẫn được lưu nguyên và trở thành tiền
+ *   PHẢI HOÀN cho khách (HoanTienService); không còn tính doanh thu.
  * - Sau khi hủy, trả lại lượt khuyến mãi (procedure không làm việc này).
  */
 class HuyDonService
