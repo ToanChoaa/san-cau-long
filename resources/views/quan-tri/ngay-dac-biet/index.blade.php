@@ -73,6 +73,7 @@
                     <tr class="bg-gray-50 border-b border-gray-200 text-gray-600 font-semibold uppercase text-xs tracking-wider">
                         <th class="px-5 py-3.5">Ngày</th>
                         <th class="px-5 py-3.5">Tên ngày</th>
+                        <th class="px-5 py-3.5">Phạm vi</th>
                         <th class="px-5 py-3.5 text-center">Phân loại</th>
                         <th class="px-5 py-3.5 text-center">Áp dụng giá lễ</th>
                         <th class="px-5 py-3.5">Ghi chú</th>
@@ -106,6 +107,19 @@
                             <!-- Tên ngày -->
                             <td class="px-5 py-4 font-semibold text-gray-900">
                                 {{ $ngayItem->ten_ngay }}
+                            </td>
+
+                            <!-- Phạm vi -->
+                            <td class="px-5 py-4 whitespace-nowrap">
+                                @if ($ngayItem->laToanHeThong())
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                        Toàn hệ thống
+                                    </span>
+                                @else
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-teal-50 text-teal-700 border border-teal-200">
+                                        {{ $ngayItem->ten_pham_vi }}
+                                    </span>
+                                @endif
                             </td>
 
                             <!-- Loại ngày -->
@@ -165,7 +179,7 @@
                                         </svg>
                                     </a>
 
-                                    @if (Auth::user()->isAdmin() || Auth::user()->isOwner())
+                                    @if (Auth::user()->coQuyenSuaNgayDacBiet($ngayItem))
                                         <!-- Chỉnh sửa -->
                                         <a href="{{ route('quan-tri.ngay-dac-biet.edit', $ngayItem) }}" class="p-1.5 text-gray-600 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition" title="Chỉnh sửa">
                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -198,7 +212,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="px-5 py-12 text-center text-gray-500">
+                            <td colspan="8" class="px-5 py-12 text-center text-gray-500">
                                 <svg class="w-12 h-12 mx-auto text-gray-300 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
                                 </svg>

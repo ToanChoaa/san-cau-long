@@ -17,12 +17,17 @@ class NguoiDung extends Authenticatable
     use Notifiable;
 
     protected $table = 'nguoi_dung';
+
     protected $primaryKey = 'ma_nguoi_dung';
+
     public $incrementing = true;
+
     protected $keyType = 'int';
 
     public $timestamps = true;
+
     const CREATED_AT = 'ngay_tao';
+
     const UPDATED_AT = 'ngay_cap_nhat';
 
     /**
@@ -141,43 +146,65 @@ class NguoiDung extends Authenticatable
         return false;
     }
 
-
-    /** Được XEM khuyến mãi này không? (khớp với KhuyenMai::scopeHienThiCho) */
-    public function coQuyenXemKhuyenMai(KhuyenMai $khuyenMai): bool
+    /**
+     * Được XEM dữ liệu có phạm vi cơ sở (khuyến mãi, ngày đặc biệt) không?
+     * $maCoSo = NULL là dữ liệu chung. Khớp với scopeHienThiCho của trait CoPhamViCoSo.
+     */
+    public function coQuyenXemTheoPhamVi(?int $maCoSo): bool
     {
-        if ($this->isAdmin() || $khuyenMai->ma_co_so === null) {
+        if ($this->isAdmin() || $maCoSo === null) {
             return $this->isQuanTri();
         }
 
         if ($this->isOwner()) {
-            return CoSoSan::where('ma_co_so', $khuyenMai->ma_co_so)
+            return CoSoSan::where('ma_co_so', $maCoSo)
                 ->where('ma_chu_san', $this->ma_nguoi_dung)->exists();
         }
 
-        return $this->isStaff() && (int) $this->ma_co_so === (int) $khuyenMai->ma_co_so;
+        return $this->isStaff() && (int) $this->ma_co_so === $maCoSo;
     }
 
     /**
-     * Được TẠO/SỬA/TẮT khuyến mãi này không?
-     * - ADMIN: tất cả.
-     * - OWNER: chỉ khuyến mãi của cơ sở mình sở hữu (toàn hệ thống chỉ được xem).
+     * Được TẠO/SỬA/TẮT dữ liệu có phạm vi cơ sở không?
+     * - ADMIN: tất cả (kể cả dữ liệu chung).
+     * - OWNER: chỉ dữ liệu của cơ sở mình sở hữu (dữ liệu chung chỉ được xem).
      * - STAFF, CUSTOMER: không.
      */
-    public function coQuyenSuaKhuyenMai(KhuyenMai $khuyenMai): bool
+    public function coQuyenSuaTheoPhamVi(?int $maCoSo): bool
     {
         if ($this->isAdmin()) {
             return true;
         }
 
-        if ($this->isOwner() && $khuyenMai->ma_co_so !== null) {
-            return CoSoSan::where('ma_co_so', $khuyenMai->ma_co_so)
+        if ($this->isOwner() && $maCoSo !== null) {
+            return CoSoSan::where('ma_co_so', $maCoSo)
                 ->where('ma_chu_san', $this->ma_nguoi_dung)->exists();
         }
 
         return false;
     }
 
-    /** Danh sách cơ sở mà người này được tạo khuyến mãi riêng cho (ADMIN: tất cả, OWNER: của mình). */
+    public function coQuyenXemKhuyenMai(KhuyenMai $khuyenMai): bool
+    {
+        return $this->coQuyenXemTheoPhamVi($khuyenMai->ma_co_so === null ? null : (int) $khuyenMai->ma_co_so);
+    }
+
+    public function coQuyenSuaKhuyenMai(KhuyenMai $khuyenMai): bool
+    {
+        return $this->coQuyenSuaTheoPhamVi($khuyenMai->ma_co_so === null ? null : (int) $khuyenMai->ma_co_so);
+    }
+
+    public function coQuyenXemNgayDacBiet(NgayDacBiet $ngay): bool
+    {
+        return $this->coQuyenXemTheoPhamVi($ngay->ma_co_so === null ? null : (int) $ngay->ma_co_so);
+    }
+
+    public function coQuyenSuaNgayDacBiet(NgayDacBiet $ngay): bool
+    {
+        return $this->coQuyenSuaTheoPhamVi($ngay->ma_co_so === null ? null : (int) $ngay->ma_co_so);
+    }
+
+    /** Danh sách cơ sở mà người này được tạo dữ liệu riêng cho (ADMIN: tất cả, OWNER: của mình). */
     public function coSoDuocTaoKhuyenMai()
     {
         $query = CoSoSan::query()->orderBy('ten_co_so');

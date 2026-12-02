@@ -4,6 +4,7 @@ namespace Tests\Support;
 
 use App\Models\CoSoSan;
 use App\Models\KhuyenMai;
+use App\Models\NgayDacBiet;
 use App\Models\NguoiDung;
 use App\Models\San;
 use App\Models\VaiTro;
@@ -26,7 +27,7 @@ trait TaoDuLieuTest
     {
         $n = $this->duyNhat();
 
-        $nguoiDung = new NguoiDung();
+        $nguoiDung = new NguoiDung;
         $nguoiDung->forceFill(array_merge([
             'ma_vai_tro' => VaiTro::where('ma_code', $maVaiTro)->value('ma_vai_tro'),
             'ho_ten' => "Test {$maVaiTro} {$n}",
@@ -108,6 +109,19 @@ trait TaoDuLieuTest
             'ap_dung_cho' => 'TAT_CA',
             'tu_luc' => now()->subDay(),
             'den_luc' => now()->addMonth(),
+            'dang_hoat_dong' => true,
+        ], $them));
+    }
+
+    /** Tạo ngày đặc biệt; $coSo = null nghĩa là ngày chung cho mọi cơ sở. */
+    protected function taoNgayDacBiet(?CoSoSan $coSo = null, ?string $ngay = null, array $them = []): NgayDacBiet
+    {
+        return NgayDacBiet::create(array_merge([
+            'ma_co_so' => $coSo?->ma_co_so,
+            'ngay' => $ngay ?? now()->addDays(1000 + (int) substr($this->duyNhat(), 0, 3))->toDateString(),
+            'ten_ngay' => 'Ngày test',
+            'loai_ngay' => 'NGAY_LE',
+            'ap_dung_gia_ngay_le' => true,
             'dang_hoat_dong' => true,
         ], $them));
     }

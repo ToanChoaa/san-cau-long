@@ -13,12 +13,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class CoSoSan extends Model
 {
     protected $table = 'co_so_san';
+
     protected $primaryKey = 'ma_co_so';
+
     public $incrementing = true;
+
     protected $keyType = 'int';
 
     public $timestamps = true;
+
     const CREATED_AT = 'ngay_tao';
+
     const UPDATED_AT = 'ngay_cap_nhat';
 
     public function getRouteKeyName(): string
@@ -58,6 +63,12 @@ class CoSoSan extends Model
     public function khuyenMai(): HasMany
     {
         return $this->hasMany(KhuyenMai::class, 'ma_co_so', 'ma_co_so');
+    }
+
+    /** Ngày đặc biệt riêng của cơ sở này (không gồm ngày chung). */
+    public function ngayDacBiet(): HasMany
+    {
+        return $this->hasMany(NgayDacBiet::class, 'ma_co_so', 'ma_co_so');
     }
 
     /** Nhân viên (STAFF) được gắn vào cơ sở này. */

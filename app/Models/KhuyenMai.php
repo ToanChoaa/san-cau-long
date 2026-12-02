@@ -2,10 +2,8 @@
 
 namespace App\Models;
 
-use Carbon\Carbon;
+use App\Models\Concerns\CoPhamViCoSo;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
@@ -13,22 +11,33 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class KhuyenMai extends Model
 {
+    use CoPhamViCoSo;
+
     public const LOAI_PHAN_TRAM = 'PHAN_TRAM';
+
     public const LOAI_SO_TIEN = 'SO_TIEN';
 
     public const AP_DUNG_TAT_CA = 'TAT_CA';
+
     public const AP_DUNG_VANG_LAI = 'VANG_LAI';
+
     public const AP_DUNG_THANH_VIEN = 'THANH_VIEN';
+
     public const AP_DUNG_CO_DINH = 'CO_DINH';
 
     protected $table = 'khuyen_mai';
+
     protected $primaryKey = 'ma_khuyen_mai';
+
     public $incrementing = true;
+
     protected $keyType = 'int';
 
     // Bảng không có cột ngay_tao / ngay_cap_nhat.
     public $timestamps = false;
+
     const CREATED_AT = null;
+
     const UPDATED_AT = null;
 
     /**
@@ -67,73 +76,6 @@ class KhuyenMai extends Model
             'so_luong_da_dung' => 'integer',
             'dang_hoat_dong' => 'boolean',
         ];
-    }
-
-    /** Cơ sở sở hữu khuyến mãi; NULL = khuyến mãi toàn hệ thống. */
-    public function coSo(): BelongsTo
-    {
-        return $this->belongsTo(CoSoSan::class, 'ma_co_so', 'ma_co_so');
-    }
-
-    /** Khuyến mãi toàn hệ thống (chỉ ADMIN được sửa). */
-    public function laToanHeThong(): bool
-    {
-        return $this->ma_co_so === null;
-    }
-
-    /**
-     * Scope: các mã dùng được cho một cơ sở = mã toàn hệ thống (ma_co_so IS NULL)
-     * hoặc mã riêng của đúng cơ sở đó. Dùng khi áp mã lúc đặt sân.
-     *
-     * Quy tắc ưu tiên (ghi chú cho KhuyenMaiService, Giai đoạn 2.1): ứng dụng đã chặn
-     * không cho mã toàn hệ thống trùng tên mã cơ sở, nhưng nếu dữ liệu vẫn có 2 mã
-     * cùng tên thì chọn mã của cơ sở trước.
-     */
-    public function scopeApDungChoCoSo(Builder $query, int $maCoSo): Builder
-    {
-        return $query->where(function ($q) use ($maCoSo) {
-            $q->whereNull('ma_co_so')->orWhere('ma_co_so', $maCoSo);
-        });
-    }
-
-    /**
-     * Scope: khuyến mãi mà một người dùng được XEM trong khu quản trị.
-     * - ADMIN: tất cả.
-     * - OWNER: toàn hệ thống + của các cơ sở mình sở hữu.
-     * - STAFF: toàn hệ thống + của cơ sở mình được gắn.
-     * - Vai trò khác: không thấy gì.
-     */
-    public function scopeHienThiCho(Builder $query, NguoiDung $user): Builder
-    {
-        if ($user->isAdmin()) {
-            return $query;
-        }
-
-        if ($user->isOwner()) {
-            return $query->where(function ($q) use ($user) {
-                $q->whereNull('ma_co_so')
-                    ->orWhereIn('ma_co_so', CoSoSan::query()
-                        ->where('ma_chu_san', $user->ma_nguoi_dung)
-                        ->select('ma_co_so'));
-            });
-        }
-
-        if ($user->isStaff()) {
-            return $query->where(function ($q) use ($user) {
-                $q->whereNull('ma_co_so');
-                if ($user->ma_co_so !== null) {
-                    $q->orWhere('ma_co_so', $user->ma_co_so);
-                }
-            });
-        }
-
-        return $query->whereRaw('1 = 0');
-    }
-
-    /** Tên phạm vi để hiển thị: "Toàn hệ thống" hoặc tên cơ sở. */
-    public function getTenPhamViAttribute(): string
-    {
-        return $this->ma_co_so === null ? 'Toàn hệ thống' : ($this->coSo->ten_co_so ?? 'Cơ sở #'.$this->ma_co_so);
     }
 
     /**
@@ -176,10 +118,11 @@ class KhuyenMai extends Model
     {
         if ($this->loai_giam === self::LOAI_PHAN_TRAM) {
             $phanTram = rtrim(rtrim((string) $this->gia_tri_giam, '0'), '.');
-            return $phanTram . '%';
+
+            return $phanTram.'%';
         }
 
-        return number_format((float) $this->gia_tri_giam, 0, ',', '.') . ' đ';
+        return number_format((float) $this->gia_tri_giam, 0, ',', '.').' đ';
     }
 
     /**
@@ -250,16 +193,16 @@ class KhuyenMai extends Model
             $phanTram = rtrim(rtrim((string) $this->gia_tri_giam, '0'), '.');
             $text = "Giảm {$phanTram}%";
             if ($this->giam_toi_da !== null && (float) $this->giam_toi_da > 0) {
-                $text .= ' (tối đa ' . number_format((float) $this->giam_toi_da, 0, ',', '.') . ' đ)';
+                $text .= ' (tối đa '.number_format((float) $this->giam_toi_da, 0, ',', '.').' đ)';
             }
             $parts[] = $text;
         } else {
-            $parts[] = 'Giảm ' . number_format((float) $this->gia_tri_giam, 0, ',', '.') . ' đ';
+            $parts[] = 'Giảm '.number_format((float) $this->gia_tri_giam, 0, ',', '.').' đ';
         }
 
         // 2. Đơn tối thiểu
         if ((float) $this->don_hang_toi_thieu > 0) {
-            $parts[] = 'cho đơn từ ' . number_format((float) $this->don_hang_toi_thieu, 0, ',', '.') . ' đ';
+            $parts[] = 'cho đơn từ '.number_format((float) $this->don_hang_toi_thieu, 0, ',', '.').' đ';
         } else {
             $parts[] = 'không giới hạn giá trị đơn tối thiểu';
         }
@@ -280,6 +223,6 @@ class KhuyenMai extends Model
             $parts[] = "không giới hạn số lượt sử dụng (đã dùng {$this->so_luong_da_dung})";
         }
 
-        return implode(', ', $parts) . '.';
+        return implode(', ', $parts).'.';
     }
 }

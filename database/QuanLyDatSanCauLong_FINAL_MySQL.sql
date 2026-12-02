@@ -213,13 +213,31 @@ CREATE TABLE san (
 -- Có thể mở rộng thêm các ngày đặc biệt trong tương lai.
 -- =====================================================================
 CREATE TABLE ngay_dac_biet (
-    ngay DATE PRIMARY KEY,
+    ma_ngay_dac_biet BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+
+    -- NULL = ngày chung cho mọi cơ sở (chỉ ADMIN sửa); có giá trị = riêng cơ sở đó.
+    -- Cơ sở có dòng riêng cho cùng 1 ngày thì dòng riêng được ưu tiên hơn dòng chung
+    -- (vd cơ sở muốn không áp giá lễ ngày đó: tạo dòng riêng ap_dung_gia_ngay_le = FALSE).
+    -- Cố ý không ON DELETE SET NULL: tránh ngày riêng biến thành ngày chung.
+    ma_co_so BIGINT UNSIGNED NULL,
+
+    ngay DATE NOT NULL,
     ten_ngay VARCHAR(255) NOT NULL,
     loai_ngay ENUM('NGAY_LE','NGAY_DAC_BIET') NOT NULL DEFAULT 'NGAY_LE',
     ap_dung_gia_ngay_le BOOLEAN NOT NULL DEFAULT TRUE,
     ghi_chu VARCHAR(500) NULL,
     dang_hoat_dong BOOLEAN NOT NULL DEFAULT TRUE,
-    ngay_tao DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ngay_tao DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    -- NULL không bị UNIQUE chặn trùng => ứng dụng phải kiểm tra thêm cho ngày chung
+    -- (xem patch 2026-11-22_ngay_dac_biet_ma_co_so.sql).
+    CONSTRAINT uq_ngay_dac_biet_co_so_ngay UNIQUE (ma_co_so, ngay),
+
+    CONSTRAINT fk_ngay_dac_biet_co_so
+        FOREIGN KEY (ma_co_so)
+        REFERENCES co_so_san(ma_co_so),
+
+    INDEX idx_ngay_dac_biet_ngay (ngay)
 ) ENGINE=InnoDB;
 
 -- =====================================================================
@@ -1114,6 +1132,8 @@ BEGIN
     DECLARE v_gio_ket_thuc TIME;
     DECLARE v_loai_khach VARCHAR(20);
     DECLARE v_loai_ngay VARCHAR(20);
+    DECLARE v_ma_co_so BIGINT UNSIGNED;
+    DECLARE v_ap_dung_gia_le TINYINT DEFAULT 0;
 
     DECLARE v_tong_phut INT DEFAULT 0;
     DECLARE v_phut_da_phu INT DEFAULT 0;
@@ -1175,13 +1195,22 @@ BEGIN
             SET MESSAGE_TEXT = 'Khong tim thay chi tiet dat san';
     END IF;
 
-    IF EXISTS (
-        SELECT 1
+    -- Ngày đặc biệt: lấy dòng RIÊNG của cơ sở trước, không có thì lấy dòng CHUNG (ma_co_so NULL).
+    -- Dùng SET ... = (subquery) thay vì SELECT ... INTO để không kích hoạt
+    -- CONTINUE HANDLER FOR NOT FOUND (handler đó sẽ làm vòng đọc bảng giá thoát ngay).
+    SET v_ma_co_so = (SELECT s.ma_co_so FROM san s WHERE s.ma_san = v_ma_san);
+
+    SET v_ap_dung_gia_le = COALESCE((
+        SELECT nd.ap_dung_gia_ngay_le
         FROM ngay_dac_biet nd
         WHERE nd.ngay = v_ngay_choi
           AND nd.dang_hoat_dong = TRUE
-          AND nd.ap_dung_gia_ngay_le = TRUE
-    ) THEN
+          AND (nd.ma_co_so IS NULL OR nd.ma_co_so = v_ma_co_so)
+        ORDER BY (nd.ma_co_so IS NULL) ASC
+        LIMIT 1
+    ), 0);
+
+    IF v_ap_dung_gia_le = 1 THEN
         SET v_loai_ngay = 'NGAY_LE';
     ELSEIF DAYOFWEEK(v_ngay_choi) IN (1, 7) THEN
         SET v_loai_ngay = 'CUOI_TUAN';

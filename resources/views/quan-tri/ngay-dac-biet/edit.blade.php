@@ -45,17 +45,24 @@
         @csrf
         @method('PUT')
 
+        <!-- Phạm vi (không đổi được khi sửa) -->
+        <div class="rounded-lg bg-gray-50 border border-gray-200 px-4 py-3 text-sm text-gray-700">
+            <span class="font-semibold">Phạm vi áp dụng:</span>
+            {{ $ngayDacBiet->ten_pham_vi }}
+            <span class="text-xs text-gray-500">(không thể đổi sau khi tạo)</span>
+        </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
             <!-- Ngày (Khóa chính - Không cho đổi) -->
             <div>
                 <label class="block text-sm font-semibold text-gray-700 mb-1">
-                    Ngày đặc biệt (Khóa chính)
+                    Ngày đặc biệt
                 </label>
                 <div class="px-3.5 py-2.5 bg-gray-100 border border-gray-300 rounded-lg text-sm font-mono text-gray-700 font-bold flex items-center justify-between">
                     <span>{{ \Carbon\Carbon::parse($ngayDacBiet->ngay)->format('d/m/Y') }} ({{ $ngayDacBiet->getRawOriginal('ngay') }})</span>
                     <span class="text-xs font-semibold text-gray-500 bg-white border border-gray-200 px-2 py-0.5 rounded">Cố định</span>
                 </div>
-                <p class="text-xs text-gray-500 mt-1">Khóa chính không được phép thay đổi sau khi đã lưu.</p>
+                <p class="text-xs text-gray-500 mt-1">Ngày không được phép thay đổi sau khi đã lưu.</p>
             </div>
 
             <!-- Loại ngày -->

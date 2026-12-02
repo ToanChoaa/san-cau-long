@@ -10,6 +10,8 @@ use App\Models\NguoiDung;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class NgayDacBietController extends Controller
@@ -20,10 +22,14 @@ class NgayDacBietController extends Controller
      */
     public function index(Request $request): View
     {
+        /** @var NguoiDung $user */
+        $user = Auth::user();
+
         $homNay = now()->toDateString();
         $xemTatCa = $request->boolean('tat_ca');
 
-        $query = NgayDacBiet::query();
+        // Chỉ thấy ngày được phép xem (xem trait CoPhamViCoSo::scopeHienThiCho)
+        $query = NgayDacBiet::query()->hienThiCho($user)->with('coSo:ma_co_so,ten_co_so');
 
         // Mặc định chỉ hiển thị từ hôm nay trở đi, trừ khi bấm xem tất cả
         if (! $xemTatCa) {
@@ -45,7 +51,7 @@ class NgayDacBietController extends Controller
             $query->where('loai_ngay', $request->input('loai_ngay'));
         }
 
-        $danhSachNgay = $query->orderBy('ngay', 'asc')->paginate(15)->withQueryString();
+        $danhSachNgay = $query->orderBy('ngay', 'asc')->orderBy('ma_co_so')->paginate(15)->withQueryString();
 
         return view('quan-tri.ngay-dac-biet.index', compact('danhSachNgay', 'xemTatCa', 'homNay'));
     }
@@ -62,7 +68,16 @@ class NgayDacBietController extends Controller
             abort(403, 'Bạn không có quyền thêm mới ngày đặc biệt.');
         }
 
-        return view('quan-tri.ngay-dac-biet.create');
+        $danhSachCoSo = $user->coSoDuocTaoKhuyenMai()->get();
+
+        // OWNER chưa có cơ sở nào thì chưa có phạm vi để tạo ngày đặc biệt
+        if ($user->isOwner() && $danhSachCoSo->isEmpty()) {
+            return redirect()
+                ->route('quan-tri.ngay-dac-biet.index')
+                ->with('loi', 'Bạn chưa sở hữu cơ sở nào nên chưa thể tạo ngày đặc biệt.');
+        }
+
+        return view('quan-tri.ngay-dac-biet.create', compact('danhSachCoSo'));
     }
 
     /**
@@ -85,7 +100,19 @@ class NgayDacBietController extends Controller
             ? $request->boolean('dang_hoat_dong')
             : true;
 
-        NgayDacBiet::create($validated);
+        // Kiểm tra trùng LẠI trong transaction (khóa dòng): UNIQUE ở DB không chặn được
+        // ngày chung trùng nhau vì ma_co_so là NULL.
+        DB::transaction(function () use ($validated) {
+            $maCoSo = isset($validated['ma_co_so']) ? (int) $validated['ma_co_so'] : null;
+
+            if (NgayDacBiet::biTrung($validated['ngay'], $maCoSo, null, true)) {
+                throw ValidationException::withMessages([
+                    'ngay' => 'Ngày này đã được khai báo.',
+                ]);
+            }
+
+            NgayDacBiet::create($validated);
+        });
 
         return redirect()
             ->route('quan-tri.ngay-dac-biet.index')
@@ -97,6 +124,15 @@ class NgayDacBietController extends Controller
      */
     public function show(NgayDacBiet $ngayDacBiet): View
     {
+        /** @var NguoiDung $user */
+        $user = Auth::user();
+
+        if (! $user->coQuyenXemNgayDacBiet($ngayDacBiet)) {
+            abort(403, 'Bạn không có quyền xem ngày đặc biệt này.');
+        }
+
+        $ngayDacBiet->load('coSo:ma_co_so,ten_co_so');
+
         return view('quan-tri.ngay-dac-biet.show', compact('ngayDacBiet'));
     }
 
@@ -111,6 +147,9 @@ class NgayDacBietController extends Controller
         if ($user->isStaff()) {
             abort(403, 'Bạn không có quyền chỉnh sửa ngày đặc biệt.');
         }
+
+        $this->kiemTraQuyenSua($user, $ngayDacBiet);
+        $ngayDacBiet->load('coSo:ma_co_so,ten_co_so');
 
         return view('quan-tri.ngay-dac-biet.edit', compact('ngayDacBiet'));
     }
@@ -153,6 +192,8 @@ class NgayDacBietController extends Controller
             abort(403, 'Bạn không có quyền xóa hoặc ngừng hoạt động ngày đặc biệt.');
         }
 
+        $this->kiemTraQuyenSua($user, $ngayDacBiet);
+
         $homNay = now()->toDateString();
         $chuoiNgay = $ngayDacBiet->getRawOriginal('ngay');
 
@@ -169,5 +210,20 @@ class NgayDacBietController extends Controller
         return redirect()
             ->route('quan-tri.ngay-dac-biet.index')
             ->with('thanh_cong', $thongBao);
+    }
+
+    /**
+     * ADMIN sửa được tất cả. OWNER chỉ sửa ngày của cơ sở mình; ngày chung chỉ ADMIN sửa.
+     * (Kiểm tra ở server cho cả sửa / xóa, không chỉ ẩn nút trên giao diện.)
+     */
+    private function kiemTraQuyenSua(NguoiDung $user, NgayDacBiet $ngayDacBiet): void
+    {
+        if ($user->coQuyenSuaNgayDacBiet($ngayDacBiet)) {
+            return;
+        }
+
+        abort(403, $ngayDacBiet->laToanHeThong()
+            ? 'Ngày đặc biệt chung chỉ quản trị viên được chỉnh sửa.'
+            : 'Bạn không có quyền chỉnh sửa ngày đặc biệt của cơ sở này.');
     }
 }

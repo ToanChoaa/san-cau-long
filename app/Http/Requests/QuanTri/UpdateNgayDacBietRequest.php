@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\QuanTri;
 
+use App\Models\NgayDacBiet;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateNgayDacBietRequest extends FormRequest
@@ -13,14 +15,17 @@ class UpdateNgayDacBietRequest extends FormRequest
     public function authorize(): bool
     {
         $user = $this->user();
-        return $user && ($user->isAdmin() || $user->isOwner());
+        $ngay = $this->route('ngayDacBiet');
+
+        // ADMIN: tất cả. OWNER: chỉ ngày của cơ sở mình (ngày chung chỉ được xem).
+        return $user && $ngay instanceof NgayDacBiet && $user->coQuyenSuaNgayDacBiet($ngay);
     }
 
     /**
      * Các quy tắc xác thực dữ liệu khi chỉnh sửa.
      * Lưu ý: Không cho phép đổi trường ngay vì là khóa chính của bảng.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {

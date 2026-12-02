@@ -25,6 +25,7 @@
         <div>
             <div class="flex items-center space-x-3">
                 <h2 class="text-2xl font-bold text-gray-800">{{ $ngayDacBiet->ten_ngay }}</h2>
+                <p class="text-sm text-gray-500 mt-1">Phạm vi: <span class="font-semibold text-gray-700">{{ $ngayDacBiet->ten_pham_vi }}</span></p>
                 @if ($ngayDacBiet->dang_hoat_dong)
                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5"></span>
@@ -56,7 +57,7 @@
                 <span>Danh sách ngày</span>
             </a>
 
-            @if (Auth::user()->isAdmin() || Auth::user()->isOwner())
+            @if (Auth::user()->coQuyenSuaNgayDacBiet($ngayDacBiet))
                 <a href="{{ route('quan-tri.ngay-dac-biet.edit', $ngayDacBiet) }}" class="inline-flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition shadow-sm">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>

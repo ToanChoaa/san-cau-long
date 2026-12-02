@@ -2,43 +2,41 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\CoPhamViCoSo;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Bảng ngay_dac_biet - khóa chính là cột ngay (DATE), không tự tăng.
+ * Bảng ngay_dac_biet - khóa chính tự tăng ma_ngay_dac_biet.
+ * ma_co_so NULL = ngày chung cho mọi cơ sở (chỉ ADMIN sửa); có giá trị = riêng cơ sở đó.
  * Dùng để xác định ngày áp dụng bảng giá NGAY_LE.
+ * Cơ sở có dòng riêng cho cùng 1 ngày thì dòng riêng được ưu tiên hơn dòng chung.
  */
 class NgayDacBiet extends Model
 {
+    use CoPhamViCoSo;
+
     public const LOAI_NGAY_LE = 'NGAY_LE';
+
     public const LOAI_NGAY_DAC_BIET = 'NGAY_DAC_BIET';
 
     protected $table = 'ngay_dac_biet';
-    protected $primaryKey = 'ngay';
-    public $incrementing = false;
-    protected $keyType = 'string';
+
+    protected $primaryKey = 'ma_ngay_dac_biet';
+
+    public $incrementing = true;
+
+    protected $keyType = 'int';
 
     // Bảng chỉ có ngay_tao do MySQL tự điền DEFAULT CURRENT_TIMESTAMP, không dùng timestamps của Eloquent
     public $timestamps = false;
 
-    /**
-     * Tên cột dùng làm khóa binding trên route.
-     */
     public function getRouteKeyName(): string
     {
-        return 'ngay';
-    }
-
-    /**
-     * Giá trị dùng để tạo URL trên route binding.
-     * Trả về định dạng chuỗi Y-m-d thô từ CSDL.
-     */
-    public function getRouteKey(): mixed
-    {
-        return $this->getRawOriginal('ngay');
+        return 'ma_ngay_dac_biet';
     }
 
     protected $fillable = [
+        'ma_co_so',
         'ngay',
         'ten_ngay',
         'loai_ngay',
@@ -55,5 +53,28 @@ class NgayDacBiet extends Model
             'dang_hoat_dong' => 'boolean',
             'ngay_tao' => 'datetime',
         ];
+    }
+
+    /**
+     * Ngày này đã được khai báo trong cùng phạm vi chưa?
+     * - Chỉ so cùng phạm vi: ngày chung với ngày chung, ngày của cơ sở X với ngày của cơ sở X.
+     * - Cho phép cơ sở khai báo dòng riêng trùng ngày với dòng chung (để ghi đè).
+     * $khoa = true: khóa các dòng trùng (dùng trong transaction chống tạo trùng cùng lúc).
+     */
+    public static function biTrung(string $ngay, ?int $maCoSo, ?int $boQuaMa = null, bool $khoa = false): bool
+    {
+        $query = static::query()->where('ngay', $ngay);
+
+        $maCoSo === null ? $query->whereNull('ma_co_so') : $query->where('ma_co_so', $maCoSo);
+
+        if ($boQuaMa !== null) {
+            $query->where('ma_ngay_dac_biet', '<>', $boQuaMa);
+        }
+
+        if ($khoa) {
+            $query->lockForUpdate();
+        }
+
+        return $query->exists();
     }
 }
