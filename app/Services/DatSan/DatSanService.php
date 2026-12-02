@@ -147,6 +147,137 @@ class DatSanService
         }, 3); // thử lại tối đa 3 lần nếu MySQL báo deadlock
     }
 
+    /**
+     * Tạo đơn GIU_CHO cho MỘT THÁNG của lịch cố định (loại khách CO_DINH).
+     *
+     * Khác taoDonGiuCho():
+     *   - Buổi nào đã có người đặt hoặc sân bị khóa thì BỎ QUA buổi đó (không tính tiền),
+     *     không hủy cả đơn. Trả về danh sách buổi bị bỏ qua để báo nhân viên / khách.
+     *   - Không áp giới hạn đặt trước 30 ngày (đơn tháng sau được tạo trước ~7 ngày).
+     *   - Giảm giá: thành viên của đúng cơ sở giảm $tyLeGiamThanhVien tiền sân; mã khuyến mãi
+     *     (nếu có) tính như đơn thường; KHÔNG cộng dồn, lấy mức giảm lớn hơn.
+     *
+     * @param  array<int, string>  $ngays  các ngày 'Y-m-d' của tháng có buổi chơi
+     * @return array{don: DonDatSan, boQua: array<int, string>}
+     *
+     * @throws DatSanException
+     */
+    public function taoDonThangLichCoDinh(
+        NguoiDung $khachHang,
+        San $san,
+        array $ngays,
+        string $gioBatDau,
+        string $gioKetThuc,
+        int $maLichCoDinh,
+        Carbon $ky,
+        Carbon $hanGiuCho,
+        ?NguoiDung $nhanVien,
+        float $tyLeGiamThanhVien,
+        ?string $maCodeKhuyenMai = null,
+    ): array {
+        $this->kiemTraKhachHang($khachHang);
+
+        $batDau = $this->gioSangPhut($gioBatDau);
+        $ketThuc = $this->gioSangPhut($gioKetThuc);
+        if ($ketThuc <= $batDau) {
+            throw new DuLieuDatSanKhongHopLeException('Giờ kết thúc phải sau giờ bắt đầu.');
+        }
+
+        $doanDat = collect($ngays)->sort()->values()->map(fn (string $ngay) => [
+            'ma_san' => (int) $san->ma_san,
+            'ngay' => $ngay,
+            'bat_dau' => $batDau,
+            'ket_thuc' => $ketThuc,
+            'gio_bat_dau' => $this->phutSangGio($batDau),
+            'gio_ket_thuc' => $this->phutSangGio($ketThuc),
+        ]);
+
+        if ($doanDat->isEmpty()) {
+            throw new DuLieuDatSanKhongHopLeException('Tháng này không có buổi nào để đặt.');
+        }
+
+        $san->loadMissing('coSo');
+        $coSo = $this->kiemTraSanVaCoSo($doanDat, collect([$san->ma_san => $san]));
+        $moCua = $this->gioSangPhut($coSo->gio_mo_cua);
+        $dongCua = $this->gioSangPhut($coSo->gio_dong_cua);
+        if ($batDau < $moCua || $ketThuc > $dongCua) {
+            throw new SanKhongSanSangException(sprintf('Cơ sở chỉ mở cửa từ %s đến %s.', $this->phutSangGio($moCua, false), $this->phutSangGio($dongCua, false)));
+        }
+
+        if ($nhanVien && ! $nhanVien->coQuyenTrenCoSo($coSo)) {
+            throw new KhongCoQuyenDatSanException('Bạn không có quyền đặt sân cho cơ sở này.');
+        }
+
+        DB::table('lich_san_ngay')->insertOrIgnore($doanDat->map(fn (array $d) => ['ma_san' => $d['ma_san'], 'ngay' => $d['ngay']])->all());
+
+        return DB::transaction(function () use ($khachHang, $nhanVien, $doanDat, $coSo, $maLichCoDinh, $ky, $hanGiuCho, $tyLeGiamThanhVien, $maCodeKhuyenMai) {
+            foreach ($doanDat as $d) { // đã sắp theo ngày tăng dần, cùng một sân
+                DB::table('lich_san_ngay')->where('ma_san', $d['ma_san'])->where('ngay', $d['ngay'])->lockForUpdate()->first();
+            }
+
+            $boQua = [];
+            $conLai = $doanDat->filter(function (array $d) use (&$boQua) {
+                $lyDo = $this->coLichKhoa($d) ? 'sân bảo trì' : ($this->biTrungGio($d) ? 'đã có người đặt' : null);
+                if ($lyDo) {
+                    $boQua[] = Carbon::parse($d['ngay'])->format('d/m/Y').' ('.$lyDo.')';
+                }
+
+                return $lyDo === null;
+            });
+
+            if ($conLai->isEmpty()) {
+                throw new SanDaBiDatException('Tất cả các buổi của tháng '.$ky->format('m/Y').' đều đã có người đặt hoặc sân bảo trì.');
+            }
+
+            $don = DonDatSan::create([
+                'ma_don_code' => $this->taoMaDon(),
+                'ma_khach_hang' => $khachHang->ma_nguoi_dung,
+                'ma_nhan_vien_tao' => $nhanVien?->ma_nguoi_dung,
+                'ma_lich_co_dinh' => $maLichCoDinh,
+                'ky_lich_co_dinh' => $ky->toDateString(),
+                'loai_khach_ap_dung' => 'CO_DINH',
+                'trang_thai' => 'GIU_CHO',
+                'thoi_gian_het_han_giu_cho' => $hanGiuCho,
+                'ghi_chu' => 'Lịch cố định tháng '.$ky->format('m/Y'),
+            ]);
+
+            foreach ($conLai as $d) {
+                $chiTiet = ChiTietDatSan::create([
+                    'ma_don_dat' => $don->ma_don_dat,
+                    'ma_san' => $d['ma_san'],
+                    'ngay_choi' => $d['ngay'],
+                    'gio_bat_dau' => $d['gio_bat_dau'],
+                    'gio_ket_thuc' => $d['gio_ket_thuc'],
+                    'trang_thai' => 'GIU_CHO',
+                ]);
+                $this->tinhGia($chiTiet, $d);
+            }
+
+            $tienSan = round((float) ChiTietDatSan::where('ma_don_dat', $don->ma_don_dat)->sum('tien_san'), 2);
+            $tienGiam = round($tienSan * $tyLeGiamThanhVien);
+            $maKhuyenMai = null;
+
+            if ($maCodeKhuyenMai !== null && trim($maCodeKhuyenMai) !== '') {
+                $km = $this->khuyenMaiService->xemTruoc($maCodeKhuyenMai, $coSo->ma_co_so, 'CO_DINH', $tienSan);
+                if ($km['tienGiam'] > $tienGiam) {
+                    $this->khuyenMaiService->giuLuot($km['khuyenMai']);
+                    $tienGiam = round($km['tienGiam'], 2);
+                    $maKhuyenMai = $km['khuyenMai']->ma_khuyen_mai;
+                }
+            }
+
+            $tienGiam = min($tienGiam, $tienSan);
+            $don->update([
+                'tien_san' => $tienSan,
+                'tien_giam' => $tienGiam,
+                'tong_thanh_toan' => round(max($tienSan - $tienGiam, 0), 2),
+                'ma_khuyen_mai' => $maKhuyenMai,
+            ]);
+
+            return ['don' => $don->load('chiTietDatSans'), 'boQua' => $boQua];
+        }, 3);
+    }
+
     // =====================================================================
     // Kiểm tra sơ bộ
     // =====================================================================
@@ -327,7 +458,19 @@ class DatSanService
 
     private function kiemTraLichKhoa(array $d): void
     {
-        $biKhoa = DB::table('lich_khoa_san')
+        if ($this->coLichKhoa($d)) {
+            throw new SanBiKhoaException(sprintf(
+                'Sân đang bị khóa (bảo trì/sự kiện) trong khoảng %s–%s ngày %s.',
+                $this->phutSangGio($d['bat_dau'], false),
+                $this->phutSangGio($d['ket_thuc'], false),
+                Carbon::parse($d['ngay'])->format('d/m/Y'),
+            ));
+        }
+    }
+
+    private function coLichKhoa(array $d): bool
+    {
+        return DB::table('lich_khoa_san')
             ->where('ma_san', $d['ma_san'])
             ->whereDate('ngay', $d['ngay'])
             ->where(function ($q) use ($d) {
@@ -338,15 +481,6 @@ class DatSanService
                     });
             })
             ->exists();
-
-        if ($biKhoa) {
-            throw new SanBiKhoaException(sprintf(
-                'Sân đang bị khóa (bảo trì/sự kiện) trong khoảng %s–%s ngày %s.',
-                $this->phutSangGio($d['bat_dau'], false),
-                $this->phutSangGio($d['ket_thuc'], false),
-                Carbon::parse($d['ngay'])->format('d/m/Y'),
-            ));
-        }
     }
 
     /**
@@ -355,7 +489,19 @@ class DatSanService
      */
     private function kiemTraTrungGio(array $d): void
     {
-        $biTrung = DB::table('chi_tiet_dat_san as ct')
+        if ($this->biTrungGio($d)) {
+            throw new SanDaBiDatException(sprintf(
+                'Khung giờ %s–%s ngày %s đã có người đặt. Vui lòng chọn giờ khác.',
+                $this->phutSangGio($d['bat_dau'], false),
+                $this->phutSangGio($d['ket_thuc'], false),
+                Carbon::parse($d['ngay'])->format('d/m/Y'),
+            ));
+        }
+    }
+
+    private function biTrungGio(array $d): bool
+    {
+        return DB::table('chi_tiet_dat_san as ct')
             ->join('don_dat_san as d', 'd.ma_don_dat', '=', 'ct.ma_don_dat')
             ->where('ct.ma_san', $d['ma_san'])
             ->whereDate('ct.ngay_choi', $d['ngay'])
@@ -368,15 +514,6 @@ class DatSanService
             })
             ->lockForUpdate() // đọc bản mới nhất đã commit, không dùng snapshot cũ
             ->exists();
-
-        if ($biTrung) {
-            throw new SanDaBiDatException(sprintf(
-                'Khung giờ %s–%s ngày %s đã có người đặt. Vui lòng chọn giờ khác.',
-                $this->phutSangGio($d['bat_dau'], false),
-                $this->phutSangGio($d['ket_thuc'], false),
-                Carbon::parse($d['ngay'])->format('d/m/Y'),
-            ));
-        }
     }
 
     /**

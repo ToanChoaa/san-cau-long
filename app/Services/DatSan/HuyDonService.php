@@ -51,6 +51,11 @@ class HuyDonService
             $this->khuyenMaiService->dongBoLuotDung((int) $don->ma_khuyen_mai);
         }
 
+        // Hủy đơn tháng của lịch cố định => cập nhật trạng thái lịch.
+        if ($don->ma_lich_co_dinh && $don->lichCoDinh) {
+            app(LichCoDinhService::class)->dongBoTrangThai($don->lichCoDinh);
+        }
+
         return $don->fresh();
     }
 

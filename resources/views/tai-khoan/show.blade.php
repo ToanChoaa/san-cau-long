@@ -80,6 +80,20 @@
                     @endif
                 </div>
 
+                @if ($lichCoDinh->isNotEmpty())
+                    <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
+                        <h2 class="font-semibold text-gray-800 mb-2">Lịch cố định hàng tuần</h2>
+                        @foreach ($lichCoDinh as $lich)
+                            <div class="text-sm text-gray-700 py-1">
+                                <strong>{{ $lich->san?->ten_san }}</strong> · {{ $lich->san?->coSo?->ten_co_so }}<br>
+                                {{ $lich->moTaThu() }} · {{ substr($lich->gio_bat_dau, 0, 5) }}–{{ substr($lich->gio_ket_thuc, 0, 5) }}
+                                <span class="text-xs text-gray-500">{{ $lich->trang_thai === 'HOAT_DONG' ? '· đã giữ đến '.$lich->den_ngay->format('d/m/Y') : '· chờ đóng tiền tháng đầu' }}</span>
+                            </div>
+                        @endforeach
+                        <p class="text-xs text-gray-500 mt-2">Trước khi hết tháng, đơn tháng sau sẽ xuất hiện trong "Đơn của tôi" — đóng tiền trước hết ngày cuối tháng để giữ sân.</p>
+                    </div>
+                @endif
+
                 <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
                     <div class="px-5 py-3 border-b border-gray-100 flex justify-between items-center">
                         <h2 class="font-semibold text-gray-800">Lượt chơi sắp tới</h2>

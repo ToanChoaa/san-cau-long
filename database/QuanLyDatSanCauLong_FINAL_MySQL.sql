@@ -484,8 +484,10 @@ CREATE TABLE lich_dat_co_dinh (
 
     ma_san BIGINT UNSIGNED NOT NULL,
 
-    -- Quy ước: 1=Thứ Hai ... 7=Chủ Nhật
-    thu_trong_tuan TINYINT UNSIGNED NOT NULL,
+    -- Các thứ trong tuần, quy ước 1=Thứ Hai ... 7=Chủ Nhật (vd '1,3,5' = Thứ Hai, Tư, Sáu).
+    -- Đóng tiền theo tháng: mỗi tháng là một don_dat_san (don_dat_san.ma_lich_co_dinh, ky_lich_co_dinh).
+    -- den_ngay = ngày cuối của tháng đã đóng tiền / đang giữ gần nhất.
+    cac_thu SET('1','2','3','4','5','6','7') NOT NULL,
 
     gio_bat_dau TIME NOT NULL,
     gio_ket_thuc TIME NOT NULL,
@@ -522,9 +524,6 @@ CREATE TABLE lich_dat_co_dinh (
         FOREIGN KEY (ma_san)
         REFERENCES san(ma_san),
 
-    CONSTRAINT ck_lich_co_dinh_thu
-        CHECK (thu_trong_tuan BETWEEN 1 AND 7),
-
     CONSTRAINT ck_lich_co_dinh_gio
         CHECK (gio_ket_thuc > gio_bat_dau),
 
@@ -542,15 +541,7 @@ CREATE TABLE lich_dat_co_dinh (
     CONSTRAINT ck_lich_co_dinh_phi
         CHECK (phi_co_dinh_da_chot >= 0),
 
-    INDEX idx_lich_co_dinh_tra_cuu (
-        ma_san,
-        thu_trong_tuan,
-        gio_bat_dau,
-        gio_ket_thuc,
-        tu_ngay,
-        den_ngay,
-        trang_thai
-    )
+    INDEX idx_lich_co_dinh_tra_cuu (ma_san, trang_thai, tu_ngay, den_ngay)
 ) ENGINE=InnoDB;
 
 -- =====================================================================
@@ -632,6 +623,10 @@ CREATE TABLE don_dat_san (
     ma_nhan_vien_tao BIGINT UNSIGNED NULL,
     ma_khuyen_mai BIGINT UNSIGNED NULL,
 
+    -- Đơn của một tháng trong lịch cố định (NULL = đơn thường). ky_lich_co_dinh = ngày 1 của tháng.
+    ma_lich_co_dinh BIGINT UNSIGNED NULL,
+    ky_lich_co_dinh DATE NULL,
+
     loai_khach_ap_dung ENUM('VANG_LAI','THANH_VIEN','CO_DINH')
         NOT NULL DEFAULT 'VANG_LAI',
 
@@ -670,6 +665,14 @@ CREATE TABLE don_dat_san (
         FOREIGN KEY (ma_khuyen_mai)
         REFERENCES khuyen_mai(ma_khuyen_mai)
         ON DELETE SET NULL,
+
+    CONSTRAINT fk_don_dat_lich_co_dinh
+        FOREIGN KEY (ma_lich_co_dinh)
+        REFERENCES lich_dat_co_dinh(ma_lich_co_dinh)
+        ON DELETE SET NULL,
+
+    -- Mỗi lịch cố định chỉ có 1 đơn cho mỗi tháng.
+    CONSTRAINT uq_don_dat_lich_ky UNIQUE (ma_lich_co_dinh, ky_lich_co_dinh),
 
     CONSTRAINT ck_don_dat_tien_san
         CHECK (tien_san >= 0),

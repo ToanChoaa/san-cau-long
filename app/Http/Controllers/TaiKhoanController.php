@@ -6,6 +6,7 @@ use App\Http\Requests\TaiKhoan\CapNhatThongTinRequest;
 use App\Http\Requests\TaiKhoan\DoiMatKhauRequest;
 use App\Models\DonDatSan;
 use App\Models\HoSoKhachHang;
+use App\Models\LichDatCoDinh;
 use App\Models\NguoiDung;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -38,7 +39,12 @@ class TaiKhoanController extends Controller
             ->orderByDesc('den_ngay')
             ->first();
 
-        return view('tai-khoan.show', compact('user', 'donSapToi', 'goiThanhVien'));
+        $lichCoDinh = LichDatCoDinh::with('san.coSo')
+            ->where('ma_khach_hang', $user->ma_nguoi_dung)
+            ->whereIn('trang_thai', ['CHO_THANH_TOAN', 'HOAT_DONG'])
+            ->get();
+
+        return view('tai-khoan.show', compact('user', 'donSapToi', 'goiThanhVien', 'lichCoDinh'));
     }
 
     public function capNhatThongTin(CapNhatThongTinRequest $request): RedirectResponse

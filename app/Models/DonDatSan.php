@@ -32,6 +32,8 @@ class DonDatSan extends Model
         'ma_khach_hang',
         'ma_nhan_vien_tao',
         'ma_khuyen_mai',
+        'ma_lich_co_dinh',
+        'ky_lich_co_dinh',
         'loai_khach_ap_dung',
         'tien_san',
         'tien_giam',
@@ -49,6 +51,7 @@ class DonDatSan extends Model
             'tien_giam' => 'decimal:2',
             'tong_thanh_toan' => 'decimal:2',
             'thoi_gian_het_han_giu_cho' => 'datetime',
+            'ky_lich_co_dinh' => 'date',
             'ngay_tao' => 'datetime',
             'ngay_cap_nhat' => 'datetime',
         ];
@@ -72,6 +75,12 @@ class DonDatSan extends Model
     public function chiTietDatSans(): HasMany
     {
         return $this->hasMany(ChiTietDatSan::class, 'ma_don_dat', 'ma_don_dat');
+    }
+
+    /** Lịch cố định sinh ra đơn này (NULL = đơn thường). */
+    public function lichCoDinh(): BelongsTo
+    {
+        return $this->belongsTo(LichDatCoDinh::class, 'ma_lich_co_dinh', 'ma_lich_co_dinh');
     }
 
     public function thanhToans(): HasMany

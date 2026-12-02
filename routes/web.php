@@ -10,6 +10,7 @@ use App\Http\Controllers\QuanTri\DangKyThanhVienController;
 use App\Http\Controllers\QuanTri\DatSanQuayController;
 use App\Http\Controllers\QuanTri\DonDatSanController;
 use App\Http\Controllers\QuanTri\GoiThanhVienController;
+use App\Http\Controllers\QuanTri\LichCoDinhController;
 use App\Http\Controllers\QuanTri\LichKhoaSanController;
 use App\Http\Controllers\QuanTri\XacNhanTaiKhoanController;
 use App\Http\Controllers\TaiKhoanController;
@@ -167,6 +168,13 @@ Route::middleware(['auth'])->prefix('quan-tri')->name('quan-tri.')->group(functi
     Route::prefix('dat-san-quay')->name('dat-san-quay.')->middleware('vai_tro:ADMIN,OWNER,STAFF')->group(function () {
         Route::get('/', [DatSanQuayController::class, 'index'])->name('index');
         Route::post('/', [DatSanQuayController::class, 'store'])->name('store');
+    });
+
+    // Lịch cố định hàng tuần, đóng tiền theo tháng (ADMIN, OWNER, STAFF của cơ sở)
+    Route::prefix('lich-co-dinh')->name('lich-co-dinh.')->middleware('vai_tro:ADMIN,OWNER,STAFF')->group(function () {
+        Route::get('/', [LichCoDinhController::class, 'index'])->name('index');
+        Route::post('/', [LichCoDinhController::class, 'store'])->name('store');
+        Route::post('/{lichCoDinh}/dung', [LichCoDinhController::class, 'dung'])->whereNumber('lichCoDinh')->name('dung');
     });
 
     // Gói thành viên theo cơ sở: STAFF xem, ADMIN / OWNER tạo và sửa

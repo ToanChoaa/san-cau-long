@@ -18,6 +18,12 @@
         </div>
     </div>
 
+    @if ($don->ma_lich_co_dinh)
+        <div class="rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-800">
+            Đơn tháng <strong>{{ $don->ky_lich_co_dinh?->format('m/Y') }}</strong> của lịch đặt cố định hàng tuần (giá cố định). Đóng tiền tháng này để giữ sân; đơn tháng sau được tạo trước khi hết tháng.
+        </div>
+    @endif
+
     @include('partials.thong-bao')
 
     @if ($don->trang_thai === 'GIU_CHO' && ! $don->daQuaHanGiuCho())

@@ -55,6 +55,29 @@ class KhuyenMaiService
      */
     public function apDung(string $maCode, int $maCoSo, string $loaiKhach, float $tienSan): array
     {
+        $ketQua = $this->xemTruoc($maCode, $maCoSo, $loaiKhach, $tienSan);
+        $this->giuLuot($ketQua['khuyenMai']);
+
+        return $ketQua;
+    }
+
+    /** Giữ 1 lượt dùng cho mã đã được xemTruoc() khóa dòng (gọi trong cùng transaction). */
+    public function giuLuot(KhuyenMai $khuyenMai): void
+    {
+        $khuyenMai->increment('so_luong_da_dung');
+    }
+
+    /**
+     * Như apDung() nhưng CHƯA giữ lượt: dùng khi cần so mức giảm của mã với cách giảm khác
+     * (vd giảm thành viên của lịch cố định) rồi mới quyết định có dùng mã hay không.
+     * Vẫn khóa dòng khuyen_mai nên phải gọi trong transaction.
+     *
+     * @return array{khuyenMai: KhuyenMai, tienGiam: float}
+     *
+     * @throws KhuyenMaiKhongHopLeException
+     */
+    public function xemTruoc(string $maCode, int $maCoSo, string $loaiKhach, float $tienSan): array
+    {
         $maCode = strtoupper(preg_replace('/\s+/', '', $maCode));
 
         $khuyenMai = KhuyenMai::query()
@@ -70,11 +93,7 @@ class KhuyenMaiService
 
         $this->kiemTraDieuKien($khuyenMai, $loaiKhach, $tienSan);
 
-        $tienGiam = $this->tinhTienGiam($khuyenMai, $tienSan);
-
-        $khuyenMai->increment('so_luong_da_dung');
-
-        return ['khuyenMai' => $khuyenMai, 'tienGiam' => $tienGiam];
+        return ['khuyenMai' => $khuyenMai, 'tienGiam' => $this->tinhTienGiam($khuyenMai, $tienSan)];
     }
 
     /**

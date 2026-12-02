@@ -46,7 +46,7 @@ class XacNhanThanhToanService
         $this->kiemTraPhuongThucVaQuyen($don, $nguoiXacNhan, $phuongThuc);
         $soTien = round($soTien, 2);
 
-        return DB::transaction(function () use ($don, $nguoiXacNhan, $soTien, $phuongThuc, $maGiaoDich) {
+        $thanhToan = DB::transaction(function () use ($don, $nguoiXacNhan, $soTien, $phuongThuc, $maGiaoDich) {
             /** @var DonDatSan $don */
             $don = DonDatSan::query()->whereKey($don->getKey())->lockForUpdate()->firstOrFail();
 
@@ -98,6 +98,13 @@ class XacNhanThanhToanService
 
             return $thanhToan;
         });
+
+        // Đơn tháng của lịch cố định: đóng tiền xong thì lịch HOAT_DONG ngay (không đợi lệnh định kỳ).
+        if ($don->ma_lich_co_dinh && $don->lichCoDinh) {
+            app(LichCoDinhService::class)->dongBoTrangThai($don->lichCoDinh);
+        }
+
+        return $thanhToan;
     }
 
     /**

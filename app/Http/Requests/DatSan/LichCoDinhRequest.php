@@ -1,0 +1,52 @@
+<?php
+
+namespace App\Http\Requests\DatSan;
+
+use App\Services\DatSan\DatSanService;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+/**
+ * Nhân viên tạo lịch cố định hàng tuần cho khách (đóng tiền theo tháng).
+ */
+class LichCoDinhRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return (bool) $this->user()?->isQuanTri();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        return [
+            'so_dien_thoai' => ['required', 'string', 'max:20'],
+            'ho_ten' => ['nullable', 'string', 'max:150'],
+            'ma_san' => ['required', 'integer', 'exists:san,ma_san'],
+            'cac_thu' => ['required', 'array', 'min:1'],
+            'cac_thu.*' => ['integer', 'between:1,7'],
+            'gio_bat_dau' => ['required', 'regex:/^\d{2}:(00|30)$/'],
+            'gio_ket_thuc' => ['required', 'regex:/^\d{2}:(00|30)$/', 'after:gio_bat_dau'],
+            'tu_ngay' => ['required', 'date_format:Y-m-d'],
+            'kieu_giu_cho' => ['required', Rule::in([DatSanService::GIU_CHO_15_PHUT, DatSanService::GIU_CHO_DEN_GIO_CHOI])],
+            'ma_khuyen_mai' => ['nullable', 'string', 'max:50'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'so_dien_thoai.required' => 'Vui lòng nhập số điện thoại khách.',
+            'cac_thu.required' => 'Vui lòng chọn ít nhất một thứ trong tuần.',
+            'gio_bat_dau.regex' => 'Giờ bắt đầu phải tròn 00 hoặc 30 phút.',
+            'gio_ket_thuc.regex' => 'Giờ kết thúc phải tròn 00 hoặc 30 phút.',
+            'gio_ket_thuc.after' => 'Giờ kết thúc phải sau giờ bắt đầu.',
+            'tu_ngay.required' => 'Vui lòng chọn ngày bắt đầu.',
+        ];
+    }
+}

@@ -47,6 +47,7 @@ trait TaoDuLieuTest
         DB::table('goi_thanh_vien')->whereIn('ma_goi', $this->daTao['goi_thanh_vien'] ?? [])->delete();
         DB::table('khuyen_mai')->whereIn('ma_khuyen_mai', $this->daTao['khuyen_mai'] ?? [])->delete();
         DB::table('ngay_dac_biet')->whereIn('ma_ngay_dac_biet', $this->daTao['ngay_dac_biet'] ?? [])->delete();
+        DB::table('lich_dat_co_dinh')->whereIn('ma_khach_hang', $nguoiDungs)->orWhereIn('ma_san', $sans)->delete();
         DB::table('bang_gia_san')->whereIn('ma_san', $sans)->delete();
         DB::table('san')->whereIn('ma_san', $sans)->delete(); // xóa lây lich_san_ngay, lich_khoa_san
         DB::table('nguoi_dung')->whereIn('ma_nguoi_dung', $nguoiDungs)->update(['ma_co_so' => null]);
@@ -167,7 +168,7 @@ trait TaoDuLieuTest
     }
 
     /**
-     * Bảng giá phủ 05:00-22:00 cho mọi loại ngày, khách VANG_LAI và THANH_VIEN.
+     * Bảng giá phủ 05:00-22:00 cho mọi loại ngày, khách VANG_LAI, THANH_VIEN và CO_DINH.
      * Mỗi loại ngày có 2 khung: 05:00-16:00 (giá thấp) và 16:00-22:00 (giá cao điểm).
      *
      * @param  array<string, array{0: int, 1: int}>  $gia  loai_ngay => [giá thấp, giá cao điểm] cho VANG_LAI
@@ -181,7 +182,8 @@ trait TaoDuLieuTest
         ], $gia);
 
         foreach ($gia as $loaiNgay => [$thap, $cao]) {
-            foreach (['VANG_LAI' => 0, 'THANH_VIEN' => $giamThanhVien] as $loaiKhach => $giam) {
+            // CO_DINH (lịch cố định) rẻ hơn vãng lai 20.000 đ/giờ
+            foreach (['VANG_LAI' => 0, 'THANH_VIEN' => $giamThanhVien, 'CO_DINH' => 20000] as $loaiKhach => $giam) {
                 foreach ([['05:00:00', '16:00:00', $thap], ['16:00:00', '22:00:00', $cao]] as [$tu, $den, $gia1]) {
                     DB::table('bang_gia_san')->insert([
                         'ma_san' => $san->ma_san,
